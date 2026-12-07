@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "noEmitOnError": true,
+    "rootDir": "static/src",
+    "outDir": "static",
+    "removeComments": false
+  },
+  "include": ["static/src/**/*.ts"],
+  "exclude": ["node_modules"]
+}

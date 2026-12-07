@@ -1,0 +1,15 @@
+# secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# front end: static/app.js is committed, so a clone runs without npm
+node_modules/
+*.tsbuildinfo
+
+# local data and tool output
+resources/
+.impeccable/

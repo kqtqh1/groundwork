@@ -1,0 +1,172 @@
+import re
+from uuid import uuid4
+from dotenv import load_dotenv
+from typing import Literal
+from pydantic import BaseModel, Field
+from langchain_community.document_loaders import UnstructuredURLLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_chroma import Chroma
+from langchain_groq import ChatGroq
+from langchain_huggingface import HuggingFaceEmbeddings
+
+load_dotenv()
+CHUNK_SIZE = 1000
+EMBEDDING_MODEL = "Alibaba-NLP/gte-base-en-v1.5"
+COLLECTION_NAME = "groundwork"
+PASSAGES_PER_SOURCE = 3
+
+comparer = None
+vector_store = None
+
+
+class Statement(BaseModel):
+    passage_id: str = Field(description="ID of the passage this comes from, e.g. P3")
+    quote: str = Field(description="Exact words copied verbatim from that passage, at most about 30 words")
+    says: str = Field(description="What this source says on the point, one short sentence")
+
+
+class Finding(BaseModel):
+    point: str = Field(description="The point being compared, one neutral sentence")
+    status: Literal["agreed", "conflict", "single"] = Field(
+        description="agreed: two or more sources say the same; conflict: sources say different or incompatible things; single: only one source addresses it")
+    statements: list[Statement]
+
+
+class Comparison(BaseModel):
+    summary: str = Field(description="Direct answer to the question in 2-3 sentences, based only on the passages")
+    findings: list[Finding]
+
+
+COMPARE_PROMPT = """You compare what several sources say about a question.
+Use ONLY the passages below. Each passage has an ID and the number of the source it comes from.
+
+Group what the passages say into points relevant to the question. For each point, list one statement per source that addresses it,
+with a quote copied word for word from that passage (no paraphrasing inside the quote) and a one-sentence summary of what that source says.
+Mark a point "conflict" when sources give different or incompatible information, "agreed" when two or more sources say the same thing,
+and "single" when only one source addresses it. Do not invent points the passages don't support.
+Return at most 6 points, the ones most relevant to the question. Keep each quote under 25 words.
+
+Question: {question}
+
+Passages:
+{passages}"""
+
+def initialize_components():
+    global comparer, vector_store
+
+    if comparer is None:
+        # extraction wants deterministic output and room for many quotes
+        comparer = (ChatGroq(model="openai/gpt-oss-20b", temperature=0, max_tokens=6000)
+                    .with_structured_output(Comparison, method="json_schema")
+                    # the model sometimes emits JSON Groq rejects or wraps the object in a list; a fresh attempt usually parses
+                    .with_retry(stop_after_attempt=3))
+
+    if vector_store is None:
+        ef = HuggingFaceEmbeddings(
+            model_name=EMBEDDING_MODEL,
+            model_kwargs = {"trust_remote_code": True}
+        )
+
+        # in-memory: the app forgets indexed pages on restart anyway, and a persisted store
+        # left an orphaned segment folder on disk for every reset_collection()
+        vector_store = Chroma(
+            collection_name = COLLECTION_NAME,
+            embedding_function = ef,
+        )
+
+
+
+def process_urls(urls):
+    """this function scraps data from a url and stores it in the vector db
+    :param urls: input urls
+    :return:
+    """
+    yield("Initializing components...")
+    initialize_components()
+
+    yield("Resetting vector store...")
+    vector_store.reset_collection()
+
+    yield("Loading data...")
+    # sites like Wikipedia reject requests without a descriptive User-Agent
+    loader = UnstructuredURLLoader(urls=urls, headers={"User-Agent": "GroundworkRAG/1.0 (educational RAG demo)"})
+    data = loader.load()
+
+    yield("Splitting text...")
+    text_splitter = RecursiveCharacterTextSplitter(
+        chunk_size = CHUNK_SIZE,
+        separators = ["\n\n","\n", " ", "."]
+    )
+
+    docs = text_splitter.split_documents(data)
+
+    yield("Adding docs to vector DB...")
+    uuids = [str(uuid4()) for _ in range(len(docs))]
+    vector_store.add_documents(docs, ids=uuids)
+
+    yield("Done adding docs to the database")
+
+def _normalize(text):
+    text = text.lower().translate(str.maketrans("‘’“”–—  ", "''\"\"--  "))
+    return re.sub(r"\s+", " ", text).strip(" .,;:\"'")
+
+
+def quote_in_passage(quote, passage):
+    """True when every fragment of the quote (split on ellipses) appears in the passage."""
+    haystack = _normalize(passage)
+    fragments = [_normalize(f) for f in re.split(r"\.\.\.|…", quote)]
+    fragments = [f for f in fragments if f]
+    return bool(fragments) and all(f in haystack for f in fragments)
+
+
+def reconcile(comparison, passages, sources):
+    """Check the model's output against the passages: verify quotes, drop statements
+    citing unknown passages, and correct statuses the source count contradicts."""
+    by_id = {p["id"]: p for p in passages}
+    findings = []
+    for f in comparison.findings:
+        statements = [
+            {"source": sources.index(by_id[s.passage_id]["source"]) + 1, "passage_id": s.passage_id,
+             "quote": s.quote, "says": s.says, "verified": quote_in_passage(s.quote, by_id[s.passage_id]["text"])}
+            for s in f.statements if s.passage_id in by_id
+        ]
+        # the model sometimes repeats a statement verbatim
+        statements = list({(s["passage_id"], s["quote"]): s for s in statements}.values())
+        if not statements:
+            continue
+        distinct = {s["source"] for s in statements}
+        status = f.status
+        if len(distinct) == 1:
+            status = "single"
+        elif status == "single":
+            status = "agreed"
+        findings.append({"point": f.point, "status": status, "statements": statements})
+    return findings
+
+
+def compare_sources_steps(query, urls):
+    """Retrieve passages from each source separately, then line up what the sources say,
+    with exact quotes checked against the passages. Yields ("step", name) as each stage
+    starts, then ("result", comparison) last, so callers can show real progress."""
+    if not vector_store:
+        raise RuntimeError("vector db is not yet initialized")
+
+    yield ("step", "retrieve")
+    # per-source retrieval: a plain top-k search can return passages from one page only
+    passages = []
+    for url in urls:
+        for doc in vector_store.similarity_search(query, k=PASSAGES_PER_SOURCE, filter={"source": url}):
+            passages.append({"id": f"P{len(passages) + 1}", "source": url, "text": doc.page_content})
+
+    sources = list(dict.fromkeys(p["source"] for p in passages))
+    if not passages:
+        yield ("result", {"summary": "", "findings": [], "sources": []})
+        return
+
+    yield ("step", "compare")
+    listing = "\n\n".join(f"[{p['id']}] (source {sources.index(p['source']) + 1})\n{p['text']}" for p in passages)
+    comparison = comparer.invoke(COMPARE_PROMPT.format(question=query, passages=listing))
+
+    yield ("step", "verify")
+    yield ("result", {"summary": comparison.summary, "findings": reconcile(comparison, passages, sources), "sources": sources})
+
