@@ -537,3 +537,11 @@ body.is-running .source-state { animation: breathe 1.6s ease-in-out infinite; }
     transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .stages li.active .stage-dot::after { animation: none; border-color: var(--accent-ink); }
 }
+
+.eval-link { font-size: .82rem; font-weight: 550; white-space: nowrap; }
+@media(max-width: 440px) {
+  .nav { gap: 8px; padding-left: 10px; }
+  .nav .wordmark { font-size: .8rem; gap: 4px; }
+  .nav .btn-sm { padding-inline: 7px; font-size: .75rem; }
+  .eval-link { font-size: .75rem; }
+}

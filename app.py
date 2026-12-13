@@ -18,6 +18,7 @@ from langchain_core.exceptions import OutputParserException
 from pydantic import BaseModel, Field, HttpUrl, ValidationError
 
 import rag
+import evaluation
 
 log = logging.getLogger("groundwork")
 STATIC_DIR = Path(__file__).parent / "static"
@@ -127,3 +128,27 @@ def ask(req: AskRequest):
         }}) + "\n"
 
     return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+
+@app.get("/evaluation", include_in_schema=False)
+def evaluation_page():
+    return FileResponse(STATIC_DIR / "evaluation.html")
+
+
+@app.get("/api/evaluation")
+def evaluation_results():
+    return evaluation.latest or evaluation.preview()
+
+
+@app.post("/api/evaluation")
+def evaluate(generate: bool = False):
+    if not evaluation.running.acquire(blocking=False):
+        raise HTTPException(409, "A benchmark is already running. Try again shortly.")
+    try:
+        evaluation.latest = evaluation.benchmark(generate)
+        return evaluation.latest
+    except Exception as exc:
+        log.exception("benchmark failed")
+        raise HTTPException(503, "Benchmark failed. Check the embedding model, Groq settings and server log.") from exc
+    finally:
+        evaluation.running.release()

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RAG evaluation · Groundwork</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/evaluation.css">
+  <script type="module" src="/static/evaluation.js"></script>
+</head>
+<body>
+<main class="benchmark">
+  <a class="wordmark" href="/">← Groundwork</a>
+  <header>
+    <div>
+      <h1>RAG evaluation</h1>
+      <p>Compare vector search with hybrid retrieval across two fictional store policies.</p>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" id="run" disabled>Run benchmark</button>
+      <label><input type="checkbox" id="generate"> Include Groq answers (8 requests, may incur charges, plus possible retries)</label>
+    </div>
+  </header>
+  <p id="message" role="status"></p>
+  <section id="metrics" aria-label="Benchmark scores"></section>
+  <section class="sheet">
+    <h2>Test questions</h2>
+    <p>Expand a question to inspect the expected evidence and retrieval ranks.</p>
+    <div id="cases"></div>
+  </section>
+  <details class="method">
+    <summary>How scores are calculated</summary>
+    <p>Recall@3 counts expected passages found in the top three per store. Mean reciprocal rank averages 1 ÷ rank for each expected passage, with misses scored as zero. Both searches use the same pre-split text. Times include query embedding and exclude indexing.</p>
+    <p>Groq answers use hybrid results. Quote checks measure exact matches after normalization. A label passes when exactly one finding cites all expected passages with verified quotes and matches the reference label. Review summaries manually for meaning.</p>
+  </details>
+</main>
+</body>
+</html>
