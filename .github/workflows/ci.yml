@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # offline checks only: no model downloads and no Groq key
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      GROUNDWORK_DB: /tmp/groundwork-ci.sqlite3
+      GROUNDWORK_LOG_LEVEL: WARNING
+      DO_NOT_TRACK: "1"
+      GROUNDWORK_RATE_LIMIT: "0"  # every TestClient request shares one client address
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.5"
+          enable-cache: true
+
+      - name: Install Python dependencies
+        run: uv sync --frozen
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Type-check Python
+        run: uv run mypy
+
+      - name: Unit tests
+        run: uv run python -W error::ResourceWarning -m unittest discover
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Type-check the frontend
+        run: npx tsc --noEmit -p .
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: npx playwright test
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image (not pushed)
+        run: docker build -t groundwork:ci .
+
+      - name: Start the container and check health
+        run: |
+          docker run -d --name groundwork -p 8000:8000 groundwork:ci
+          for _ in $(seq 30); do curl -fsS http://127.0.0.1:8000/api/health && exit 0; sleep 2; done
+          docker logs groundwork
+          exit 1

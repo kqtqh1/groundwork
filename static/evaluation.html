@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RAG evaluation · Groundwork</title>
-  <link rel="stylesheet" href="/static/styles.css">
-  <link rel="stylesheet" href="/static/evaluation.css">
-  <script type="module" src="/static/evaluation.js"></script>
+  <link rel="stylesheet" href="/static/styles.css?v=13">
+  <link rel="stylesheet" href="/static/evaluation.css?v=10">
+  <script src="/static/prefs.js?v=10"></script>
+  <script type="module" src="/static/evaluation.js?v=10"></script>
 </head>
 <body>
 <main class="benchmark">
@@ -14,24 +15,73 @@
   <header>
     <div>
       <h1>RAG evaluation</h1>
-      <p>Compare vector search with hybrid retrieval across two fictional store policies.</p>
+      <p id="dataset-note">Retrieval quality on a versioned benchmark of fictional documents in English and Filipino.</p>
     </div>
     <div class="actions">
+      <label for="split">Cases</label>
+      <select id="split">
+        <option value="all">All cases</option>
+        <option value="dev">Development split</option>
+        <option value="test">Held-out test split</option>
+      </select>
+      <label><input type="checkbox" id="rerank"> Also try the cross-encoder reranker (local, English-only model)</label>
+      <label><input type="checkbox" id="generate"> Include Groq answers (one paid request per case, plus retries)</label>
       <button class="btn btn-primary" id="run" disabled>Run benchmark</button>
-      <label><input type="checkbox" id="generate"> Include Groq answers (8 requests, may incur charges, plus possible retries)</label>
     </div>
   </header>
+
+  <section id="progress" class="run-progress" hidden aria-live="polite">
+    <div class="run-progress-head">
+      <strong id="progress-stage">Starting…</strong>
+      <span id="progress-count"></span>
+      <button class="btn btn-glass btn-sm" id="cancel" type="button">Cancel</button>
+    </div>
+    <progress id="progress-bar" max="1" value="0"></progress>
+    <p id="progress-time"></p>
+  </section>
   <p id="message" role="status"></p>
-  <section id="metrics" aria-label="Benchmark scores"></section>
-  <section class="sheet">
-    <h2>Test questions</h2>
-    <p>Expand a question to inspect the expected evidence and retrieval ranks.</p>
+
+  <section aria-labelledby="h-scores">
+    <h2 id="h-scores">Scores <span id="run-label" class="run-label"></span></h2>
+    <div id="metrics" class="metric-grid"></div>
+    <div id="answer-metrics" class="metric-grid"></div>
+  </section>
+
+  <section class="sheet" aria-labelledby="h-history">
+    <h2 id="h-history">Run history</h2>
+    <div class="history-tools">
+      <label>Embedding model <select id="filter-model"><option value="">All</option></select></label>
+      <label>From <input type="date" id="filter-since"></label>
+      <button class="btn btn-glass btn-sm" id="compare-runs" type="button" disabled>Compare selected</button>
+    </div>
+    <div id="trend" class="trend" aria-label="Hybrid recall and MRR across completed runs"></div>
+    <div id="history"></div>
+    <div id="comparison"></div>
+  </section>
+
+  <section class="sheet" aria-labelledby="h-models">
+    <h2 id="h-models">Embedding models</h2>
+    <div id="models"></div>
+  </section>
+
+  <section class="sheet" aria-labelledby="h-breakdown">
+    <h2 id="h-breakdown">Breakdown</h2>
+    <div id="breakdown"></div>
+  </section>
+
+  <section class="sheet" aria-labelledby="h-cases">
+    <h2 id="h-cases">Questions</h2>
+    <p>Expand a question to inspect its expected evidence and what each retrieval mode returned.</p>
+    <label class="failed-only"><input type="checkbox" id="failed-only"> Only questions with missed evidence or wrong labels</label>
     <div id="cases"></div>
   </section>
+
   <details class="method">
     <summary>How scores are calculated</summary>
-    <p>Recall@3 counts expected passages found in the top three per store. Mean reciprocal rank averages 1 ÷ rank for each expected passage, with misses scored as zero. Both searches use the same pre-split text. Times include query embedding and exclude indexing.</p>
-    <p>Groq answers use hybrid results. Quote checks measure exact matches after normalization. A label passes when exactly one finding cites all expected passages with verified quotes and matches the reference label. Review summaries manually for meaning.</p>
+    <p><strong>Deterministic retrieval metrics</strong> run locally with no API key. Retrieval returns up to K = 3 passages per source. Recall@K is the share of expected passages retrieved. Precision@K is the share of retrieved passages that were expected. Hit rate is the share of questions with at least one expected passage retrieved. MRR averages 1 ÷ the rank of the best-ranked expected passage within its source, scoring 0 for a miss. NDCG@K uses binary relevance per source and averages over sources that hold evidence. Unanswerable questions have no expected passages, so they are excluded from these averages and counted separately, never scored as zero.</p>
+    <p><strong>Deterministic answer metrics</strong> need generated answers. Quote verification rate is verified quotes ÷ all quotes. A label is correct only when one finding cites every expected passage with verified quotes and has the expected status. Contradiction accuracy covers conflict cases. Abstention accuracy checks that the answer abstains exactly when the question is unanswerable.</p>
+    <p><strong>LLM-judged metrics</strong> (faithfulness, answer relevance, context precision and context recall) are not measured yet and appear as “Not measured”. Cost appears only when token prices are configured.</p>
+    <p>Latency includes query embedding. Dense search runs first for each question, so cold starts can favour hybrid timings.</p>
   </details>
 </main>
 </body>

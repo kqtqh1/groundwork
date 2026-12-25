@@ -1,106 +1,211 @@
-"""Small, deterministic evidence labels for two fictional store policies."""
+"""Retrieval and answer benchmark over the versioned dataset in evaluation_data/.
+
+Retrieval scoring is deterministic and runs locally. Answer scoring sends one Groq
+request per case (plus retries) and only runs when `generate=True`.
+
+v1 stores pre-split passages. v2 and later store whole markdown documents and quote-based
+evidence: documents are chunked with the app's own splitter at load time, and each quote is
+resolved to the one chunk that contains it.
+"""
+import json
+import os
 from datetime import datetime, timezone
+from functools import lru_cache
+from pathlib import Path
 from threading import Lock
 from time import perf_counter
 from uuid import uuid4
 
 from langchain_chroma import Chroma
 from langchain_core.callbacks.usage import get_usage_metadata_callback
+from langchain_core.documents import Document
 
+import metrics
 import rag
-from retrieval import retrieve
+from retrieval import CHUNK_OVERLAP, CHUNK_SIZE, CROSS_ENCODER, K, CachedEmbeddings, cross_encoder, retrieve, split_pages
 
-SOURCES = ["Aster", "Birch"]
-# Each row contains one passage from each store. None means no expected citation.
-CASES = [
-    ("How long is the refund window?", "conflict",
-     "Request a refund within 30 days of delivery.", "We accept refund requests for 60 days after delivery."),
-    ("What does standard shipping cost?", "agreed",
-     "Standard shipping is free on all orders.", "We offer free standard shipping."),
-    ("Which items does code AX-19 cover?", "single",
-     "AX-19 applies only to travel bags.", None),
-    ("How do I prove I bought the product?", "agreed",
-     "A receipt is required for returns.", "Bring your receipt to make a return."),
-    ("How many years of coverage do repairs have?", "conflict",
-     "Our repair warranty lasts two years.", "Repairs carry a one year guarantee."),
-    ("Can I collect my order on Sunday?", "conflict",
-     "Sunday pickup is available until noon.", "The pickup desk is closed on Sundays."),
-    ("When will my money appear in my account?", "agreed",
-     "Banks post refunds within five business days.", "Allow five business days for refund processing by your bank."),
-    ("How much does express shipping cost?", "conflict",
-     "Express shipping costs $12 per order.", "Express shipping costs $8 per order."),
-]
-DISTRACTORS = [
-    "AX-91 covers laptop bags. AX-90 covers boots.",
-    "Shipping times depend on the destination and order date.",
-    "A refund request must include the original order number.",
-    "Store credit has no expiration date. Check your account for the balance.",
-    "The Sunday newsletter features travel tips and discount codes.",
-    "Coverage for accidental damage is sold separately.",
-    "Express checkout saves your billing address for future orders.",
-    "For receipt corrections contact the accounts department.",
-]
+DATA = Path(__file__).with_name("evaluation_data")
+DATASET_VERSION = "v2"
+# Embedding models the benchmark knows how to call. Each is loaded only when asked for, and
+# comparisons run with HF_HUB_OFFLINE=1, so nothing is downloaded unless the user opts in.
+EMBEDDING_MODELS = {
+    "Qwen/Qwen3-Embedding-0.6B": dict(query={"prompt_name": "query"}),
+    "BAAI/bge-small-en-v1.5": dict(query={"prompt": "Represent this sentence for searching relevant passages: "}),
+    "Alibaba-NLP/gte-base-en-v1.5": dict(model={"trust_remote_code": True}),
+    "BAAI/bge-m3": {},
+}
+# "rerank" is hybrid candidates reordered by the cross-encoder; it only runs when asked for.
+MODES = ("dense", "hybrid", "rerank")
+GENERATION_MODEL = "openai/gpt-oss-20b"
 running = Lock()
-latest = {}
+latest: dict = {}
 
 
-def score_answer(result, expected, gold):
-    verified = [s for f in result["findings"] for s in f["statements"] if s["verified"]]
-    labels = []
-    for f in result["findings"]:
-        cited = {s["passage_id"] for s in f["statements"] if s["verified"]}
-        if gold and gold <= cited:
-            labels.append(f["status"])
-    return dict(verified=len(verified), quotes=sum(len(f["statements"]) for f in result["findings"]),
-                correct=labels == [expected], predicted=", ".join(labels) or "Missing evidence",
-                summary=result["summary"])
+@lru_cache(maxsize=4)
+def load(version=DATASET_VERSION):
+    corpus = json.loads((DATA / version / "corpus.json").read_text(encoding="utf-8"))
+    cases = json.loads((DATA / version / "cases.json").read_text(encoding="utf-8"))["cases"]
+    if version == "v1":
+        return corpus, cases
+    return chunk_dataset(DATA / version, corpus, cases)
 
 
-def evidence_ranks(passages, evidence):
-    """Keep the first hit for each target and count ranks within each source."""
-    counts = {}
-    hits = {}
-    for p in passages:
-        src = p["source"]
-        counts[src] = counts.get(src, 0) + 1
-        hits.setdefault((src, p["text"]), (counts[src], p["id"]))
-    ranks = [hits[target][0] if target in hits else None for target in evidence]
-    ids = {hits[target][1] for target in evidence if target in hits}
-    return ranks, ids
+def chunk_dataset(root, corpus, cases):
+    """Split each markdown document into passages `<doc>#<n>` and turn quote evidence into passage IDs."""
+    chunks = {}
+    for d in corpus["documents"]:
+        texts = [c.page_content for c in split_pages([Document((root / d["file"]).read_text(encoding="utf-8"))])]
+        # passages are matched back by (source, text), so a repeated chunk would be ambiguous
+        if len(set(texts)) != len(texts):
+            raise ValueError(f"{d['id']} has duplicate chunks")
+        d["passages"] = [{"id": f"{d['id']}#{n}", "text": t} for n, t in enumerate(texts, 1)]
+        chunks[d["id"]] = d["passages"]
+    for case in cases:
+        case["evidence_quotes"] = case["expected_evidence"]
+        ids = []
+        for e in case["evidence_quotes"]:
+            hits = [p["id"] for p in chunks[e["source"]] if e["quote"] in p["text"]]
+            # a quote cut across a chunk boundary, or repeated, would make recall and NDCG ambiguous
+            if len(hits) != 1:
+                raise ValueError(f"{case['id']}: quote found in {len(hits)} chunks: {e['quote']!r}")
+            ids.append(hits[0])
+        case["expected_evidence"] = list(dict.fromkeys(ids))
+    return corpus, cases
 
 
-def benchmark(generate=False):
-    model = rag.embeddings()
+def embedding_model(name=None):
+    """The app's cached default model, or a separately cached comparison model."""
+    if name in (None, rag.EMBEDDING_MODEL):
+        return rag.embeddings()
+    if name not in EMBEDDING_MODELS:
+        raise ValueError(f"Unknown embedding model: {name}")
+    return _comparison_model(name)
+
+
+@lru_cache(maxsize=1)
+def _comparison_model(name):
+    from langchain_huggingface import HuggingFaceEmbeddings
+    from sentence_transformers.util import get_device_name
+
+    spec = EMBEDDING_MODELS[name]
+    model_kwargs = dict(spec.get("model", {}))
+    if get_device_name() == "cpu":
+        model_kwargs["model_kwargs"] = {"dtype": "float32"}
+    return CachedEmbeddings(HuggingFaceEmbeddings(
+        model_name=name, model_kwargs=model_kwargs,
+        encode_kwargs={"normalize_embeddings": True, "batch_size": 4},
+        query_encode_kwargs={"normalize_embeddings": True, **spec.get("query", {})}))
+
+
+def passage_index(corpus):
+    """pid -> (document id, text)."""
+    return {p["id"]: (d["id"], p["text"]) for d in corpus["documents"] for p in d["passages"]}
+
+
+def prices():
+    """USD per million tokens from the environment, or None when not configured.
+
+    Groundwork does not ship prices: they change, so a stale constant would report a wrong cost."""
+    try:
+        return float(os.environ["GROQ_INPUT_PRICE_PER_M"]), float(os.environ["GROQ_OUTPUT_PRICE_PER_M"])
+    except (KeyError, ValueError):
+        return None
+
+
+def config(generate, embedding=None, version=DATASET_VERSION, rerank=False):
+    return dict(dataset_version=version, embedding_model=embedding or rag.EMBEDDING_MODEL,
+                generation_model=GENERATION_MODEL if generate else None,
+                reranker="Groundwork weighted reciprocal rank fusion", top_k=K,
+                cross_encoder=CROSS_ENCODER if rerank else None,
+                chunking="pre-split passages (one passage per chunk)" if version == "v1" else
+                f"markdown documents split by the app splitter (chunk_size={CHUNK_SIZE}, overlap={CHUNK_OVERLAP})",
+                modes=[m for m in MODES if rerank or m != "rerank"])
+
+
+def benchmark(generate=False, split=None, cancelled=lambda: False, progress=lambda **_: None,
+              embedding=None, version=DATASET_VERSION, rerank=False):
+    """Run every case (or one split). Returns a report; `status` is done or cancelled.
+
+    rerank=True adds a third mode, the cross-encoder over the same hybrid candidates, so the
+    comparison is paired: same index, same questions."""
+    modes = [m for m in MODES if rerank or m != "rerank"]
+    corpus, cases = load(version)
+    if split:
+        cases = [c for c in cases if c["split"] == split]
+    index = passage_index(corpus)
+    started = perf_counter()
+    progress(stage="Loading the embedding model", done=0, total=len(cases))
+    model = embedding_model(embedding)
+    rerank_load = 0.0
+    if rerank:
+        start = perf_counter()
+        cross_encoder()  # loaded before retrieval timing, and timed separately so load_s stays the embedding model's
+        rerank_load = perf_counter() - start
+    loaded = perf_counter()
     if generate:
         rag.initialize_components()
     store = Chroma(collection_name="eval-" + uuid4().hex, embedding_function=model)
+    rows, status, usage_in, usage_out = [], "done", 0, 0
     try:
-        for i, src in enumerate(SOURCES):
-            texts = [case[i+2] for case in CASES if case[i+2]] + DISTRACTORS
-            store.add_texts(texts, metadatas=[{"source": src} for _ in texts])
-        rows = []
-        for question, expected, *answers in CASES:
-            gold = [(src, text) for src, text in zip(SOURCES, answers) if text]
-            row = dict(question=question, expected=expected, evidence=gold, total=len(gold))
-            for mode in ("dense", "hybrid"):
+        progress(stage="Indexing the benchmark corpus", done=0, total=len(cases))
+        store.add_texts([text for _, text in index.values()],
+                        metadatas=[{"source": doc, "pid": pid} for pid, (doc, _) in index.items()])
+        indexed = perf_counter()
+        lookup = {(doc, text): pid for pid, (doc, text) in index.items()}
+        for n, case in enumerate(cases):
+            if cancelled():
+                status = "cancelled"
+                break
+            progress(stage="Retrieving" + (" and generating answers" if generate else ""), done=n, total=len(cases))
+            expected = {src: [p for p in case["expected_evidence"] if index[p][0] == src] for src in case["sources"]}
+            row = {k: case[k] for k in ("id", "category", "scenario", "difficulty", "language", "split", "question",
+                                        "sources", "expected_evidence", "expected_classification", "answerable", "expected_answer")}
+            for mode in modes:
                 start = perf_counter()
-                passages = retrieve(store, model, question, SOURCES, hybrid=mode == "hybrid")
+                passages = retrieve(store, model, case["question"], case["sources"], hybrid=mode != "dense",
+                                    reranker="cross-encoder" if mode == "rerank" else None)
                 row[mode + "_ms"] = round(1000 * (perf_counter() - start), 1)
-                row[mode], hits = evidence_ranks(passages, gold)
+                ranked = {src: [lookup[(src, p["text"])] for p in passages if p["source"] == src] for src in case["sources"]}
+                row[mode + "_ranked"] = ranked
+                row[mode] = metrics.retrieval_scores(ranked, expected, K)
             if generate:
+                if rerank:  # answers always use the default fusion pipeline, so runs stay comparable
+                    passages = retrieve(store, model, case["question"], case["sources"])
+                prompt_ids = {lookup[(p["source"], p["text"])]: p["id"] for p in passages}
                 start = perf_counter()
                 with get_usage_metadata_callback() as usage:
-                    result = list(rag.compare_passages(question, passages))[-1][1]
-                row["tokens"] = sum(m["total_tokens"] for m in usage.usage_metadata.values()) or None
-                row.update(score_answer(result, expected, hits if len(hits) == len(gold) else set()))
+                    result = list(rag.compare_passages(case["question"], passages))[-1][1]
                 row["generation_ms"] = round(1000 * (perf_counter() - start))
+                totals = usage.usage_metadata.values()
+                row["tokens"] = sum(m.get("total_tokens", 0) for m in totals) or None
+                usage_in += sum(m.get("input_tokens", 0) for m in totals)
+                usage_out += sum(m.get("output_tokens", 0) for m in totals)
+                row["answer"] = metrics.answer_scores(result, case, prompt_ids)
+                row["summary"] = result["summary"]
             rows.append(row)
-        return dict(rows=rows, generated=generate, time=datetime.now(timezone.utc).isoformat())
+        progress(stage="Scoring", done=len(rows), total=len(cases))
     finally:
         store.delete_collection()
+    rate = prices()
+    cost = round((usage_in * rate[0] + usage_out * rate[1]) / 1e6, 6) if generate and rate else None
+    return dict(
+        status=status, generated=generate, split=split or "all", time=datetime.now(timezone.utc).isoformat(),
+        duration_s=round(perf_counter() - started, 2), config=config(generate, embedding, version, rerank), rows=rows,
+        resources=dict(load_s=round(loaded - started - rerank_load, 2), rerank_load_s=round(rerank_load, 2) if rerank else None, index_s=round(indexed - loaded, 2), passages=len(index)),
+        passages={pid: text for pid, (_, text) in index.items()},
+        summary={mode: metrics.summarize(rows, mode) for mode in modes},
+        by_category={mode: metrics.group_by(rows, "category", mode) for mode in modes},
+        by_scenario={mode: metrics.group_by(rows, "scenario", mode) for mode in modes},
+        by_language={mode: metrics.group_by(rows, "language", mode) for mode in modes},
+        by_split={mode: metrics.group_by(rows, "split", mode) for mode in modes},
+        answers=metrics.summarize_answers(rows),
+        usage=dict(input_tokens=usage_in or None, output_tokens=usage_out or None,
+                   cost_usd=cost, cost_note=None if not generate or rate else
+                   "Set GROQ_INPUT_PRICE_PER_M and GROQ_OUTPUT_PRICE_PER_M to estimate cost."))
 
 
 def preview():
-    return {"rows": [dict(question=q, expected=status,
-                          evidence=[(src, t) for src, t in zip(SOURCES, answers) if t])
-                     for q, status, *answers in CASES]}
+    """The dataset without results, shown before the first run."""
+    corpus, cases = load()
+    return dict(status="preview", rows=cases, passages={pid: text for pid, (_, text) in passage_index(corpus).items()},
+                config=config(False))

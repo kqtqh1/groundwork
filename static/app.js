@@ -25,8 +25,23 @@ function icon(id, cls = "") {
     return svg;
 }
 function plural(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
+const fileSizes = new Map();
+const isUpload = (src) => src.startsWith("/api/");
+function fileIcon(src) {
+    if (!isUpload(src))
+        return [];
+    return [icon(/\.(xlsx?|csv)$/i.test(src) ? "i-grid" : "i-doc", "file-icon")];
+}
 function splitUrl(src) {
     try {
+        if (isUpload(src)) {
+            const host = decodeURIComponent(src.split("/").pop());
+            const type = host.split(".").pop().toUpperCase();
+            const bytes = fileSizes.get(src);
+            const size = !bytes ? "" : bytes < 1024 ? bytes + " B" : bytes < 1048576 ?
+                (bytes / 1024).toFixed(1) + " KB" : (bytes / 1048576).toFixed(1) + " MB";
+            return { host, path: size ? type + " · " + size : type };
+        }
         const u = new URL(src);
         const path = decodeURIComponent(u.pathname + u.search).replace(/\/$/, "");
         return { host: u.hostname.replace(/^www\./, ""), path };
@@ -38,17 +53,18 @@ function splitUrl(src) {
 /** Column label for a source: its host, or its page name when every source shares that host. */
 function shortLabel(src, all) {
     const { host, path } = splitUrl(src);
+    if (isUpload(src))
+        return host;
     if (new Set(all.map((u) => splitUrl(u).host)).size > 1)
         return host;
     return (path.split("/").filter(Boolean).pop() ?? host).replace(/[_-]+/g, " ");
 }
 function errorMessage(err) { return err instanceof Error ? err.message : String(err); }
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const narrow = matchMedia("(max-width: 1179px)");
 /** Run a DOM change as a view transition where supported, so layout changes morph instead of jumping. */
 function transition(change) {
     const doc = document;
-    if (doc.startViewTransition && !reducedMotion.matches)
+    if (doc.startViewTransition && !gwReducedMotion())
         doc.startViewTransition(change);
     else
         change();
@@ -64,7 +80,15 @@ async function errorText(res) {
     catch { /* not JSON */ }
     return `The server returned an error (${res.status}). Try again.`;
 }
-/** Reads a newline-delimited JSON response, one message at a time. */
+/** Thrown when the user cancels a run, or the server confirms a cancellation. */
+class Cancelled extends Error {
+    sources;
+    constructor(sources = undefined) {
+        super("Cancelled.");
+        this.sources = sources;
+    }
+}
+/** Reads a newline-delimited JSON response, one message at a time. Records the job ID for cancellation. */
 async function* readStream(res) {
     if (!res.ok || !res.body)
         throw new Error(await errorText(res));
@@ -79,8 +103,14 @@ async function* readStream(res) {
         while ((nl = buf.indexOf("\n")) >= 0) {
             const line = buf.slice(0, nl).trim();
             buf = buf.slice(nl + 1);
-            if (line)
-                yield JSON.parse(line);
+            if (!line)
+                continue;
+            const msg = JSON.parse(line);
+            if (msg.job)
+                activeJob = msg.job;
+            if (msg.cancelled)
+                throw new Cancelled(msg.sources);
+            yield msg;
         }
     }
 }
@@ -108,6 +138,8 @@ const askInput = $("ask-input");
 const askBtn = $("ask-btn");
 const answerEl = $("answer");
 const evidenceEl = $("evidence");
+const cancelSources = $("cancel-sources");
+cancelSources.addEventListener("click", () => cancelRun());
 // ---------- state ----------
 const MAX_SOURCES = 10;
 // shortcut: example pages are fixed Wikipedia articles; swap for any two pages on one topic.
@@ -115,12 +147,23 @@ const EXAMPLE = {
     urls: ["https://en.wikipedia.org/wiki/Intermittent_fasting", "https://en.wikipedia.org/wiki/Calorie_restriction"],
     question: "Does intermittent fasting work better for weight loss than ordinary calorie restriction?",
 };
+let session = crypto.randomUUID();
+let previous;
+let uploading = false;
+const toolsBar = $("research-tools");
+const contextBox = $("context");
+const filePicker = $("file-input");
+const library = $("library");
+const exportDialog = $("export");
 let draft = []; // sources the next analysis will use
 let indexed = []; // sources the server has indexed
 let running = false;
 let result = null;
 let lastQuestion = "";
 let failedUrls = []; // pages the last indexing run couldn't load
+let activeJob = null; // server job ID of the running stream, for cancellation
+let controller = null;
+const sourceStates = new Map(); // live per-source progress from the server
 const sameSet = (a, b) => a.length === b.length && a.every((u) => b.includes(u));
 /** True when the draft (ignoring pages that couldn't be loaded) differs from what the server indexed. */
 const needsIndex = () => (!indexed.length && draft.length > 0) || !sameSet(draft.filter((u) => !failedUrls.includes(u)), indexed);
@@ -149,6 +192,8 @@ function setStatus(target, text, isError = false) {
 }
 /** Adds URLs from text to the draft. Returns false when nothing valid was added. */
 function addUrls(text, statusEl) {
+    if (running || uploading)
+        return false;
     const { ok, bad } = parseUrls(text);
     const fresh = ok.filter((u, i) => !draft.includes(u) && ok.indexOf(u) === i);
     const room = MAX_SOURCES - draft.length;
@@ -176,7 +221,7 @@ function removeUrl(url) {
         return;
     const items = document.querySelectorAll(`[data-url="${CSS.escape(url)}"]`);
     const finish = () => { draft = draft.filter((u) => u !== url); renderSources(); };
-    if (reducedMotion.matches || !items.length) {
+    if (gwReducedMotion() || !items.length) {
         finish();
         return;
     }
@@ -199,7 +244,7 @@ function removeButton(url, n) {
 function renderSources(added = []) {
     chipsEl.replaceChildren(...draft.map((url, i) => {
         const { host, path } = splitUrl(url);
-        const li = el("li", { class: `chip${added.includes(url) ? " is-new" : ""}`, "data-url": url, "data-src": String(i + 1) }, el("span", { class: "num" }, String(i + 1)), el("span", { class: "chip-text", title: url }, el("span", { class: "host" }, host), el("span", { class: "path" }, path)), removeButton(url, i + 1));
+        const li = el("li", { class: `chip${added.includes(url) ? " is-new" : ""}`, "data-url": url, "data-src": String(i + 1) }, el("span", { class: "num" }, String(i + 1)), ...fileIcon(url), el("span", { class: "chip-text", title: isUpload(url) ? host : url }, el("span", { class: "host" }, host), el("span", { class: "path" }, path)), removeButton(url, i + 1));
         return li;
     }));
     sourceCountEl.textContent = draft.length ? String(draft.length) : "";
@@ -208,26 +253,69 @@ function renderSources(added = []) {
         sourceListEl.append(el("li", { class: "panel-note" }, "No sources. Add a page URL below."));
     const skipped = failedUrls.filter((u) => draft.includes(u)).length;
     setStatus(sourcesNote, running ? "" :
-        needsIndex() && indexed.length ? "Sources changed. The next analysis re-reads every page." :
+        needsIndex() && indexed.length ? "Sources changed. The next analysis will reuse indexed passages." :
             skipped ? `${plural(skipped, "page", "pages")} couldn’t be loaded and ${skipped === 1 ? "was" : "were"} left out. Remove ${skipped === 1 ? "it" : "them"}, or check the address opens in a browser.` : "", skipped > 0 && !needsIndex());
+    contextBox.disabled = !result || !sameSet(result.sources, draft.filter(u => !failedUrls.includes(u)));
+    if (contextBox.disabled && result)
+        contextBox.checked = false;
     field.setSources(draft.length);
 }
 function sourceItem(url, n, isNew) {
     const { host, path } = splitUrl(url);
     let state = indexed.includes(url) ? "Indexed" : "Not read yet";
-    if (running && !indexed.includes(url))
-        state = "Reading…";
+    const live = sourceStates.get(url);
+    if (running && live)
+        state = { reading: "Reading…", read: "Read, waiting to index", indexing: "Indexing…", indexed: "Indexed", failed: "Couldn’t load" }[live];
+    else if (running && !indexed.includes(url))
+        state = "Waiting…";
     else if (!running && failedUrls.includes(url))
         state = "Couldn’t load";
-    if (result && indexed.includes(url)) {
+    if (result && result.sources.includes(url)) {
         const sts = result.findings.flatMap((f) => f.statements).filter((s) => result.sources[s.source - 1] === url);
         const verified = sts.filter((s) => s.verified).length;
         state = sts.length ? `${plural(sts.length, "quote", "quotes")} · ${verified} verified` : "Not cited in this answer";
     }
-    const li = el("li", { class: `source${isNew ? " is-new" : ""}`, "data-url": url, "data-src": String(n) }, el("span", { class: "num" }, String(n)), el("div", { class: "source-text" }, el("a", { href: url, target: "_blank", rel: "noopener noreferrer", class: "source-link" }, el("span", { class: "host" }, host), icon("i-out", "out")), el("span", { class: "path", title: url }, path || "/"), el("span", { class: "source-state" }, state)), removeButton(url, n));
+    const ref = result ? result.sources.indexOf(url) + 1 : n;
+    const li = el("li", { class: `source${isNew ? " is-new" : ""}`, "data-url": url, "data-src": String(ref) }, el("span", { class: "num" }, ref ? String(ref) : "–"), el("div", { class: "source-text" }, el("a", { href: url, target: "_blank", rel: "noopener noreferrer", class: "source-link" }, ...fileIcon(url), el("span", { class: "host" }, host), icon("i-out", "out")), el("span", { class: "path", title: url }, path || "/"), el("span", { class: "source-state" }, state), sourceActions(url)), removeButton(url, n));
     li.addEventListener("pointerenter", () => field.setFocus(n));
     li.addEventListener("pointerleave", () => field.setFocus(null));
     return li;
+}
+/** Recovery and inspection actions for one source row. */
+function sourceActions(url) {
+    const box = el("span", { class: "source-actions" });
+    const action = (label, run) => {
+        const b = el("button", { type: "button", class: "link-btn" }, label);
+        b.disabled = running || uploading;
+        b.addEventListener("click", run);
+        box.append(b);
+    };
+    const failed = !running && failedUrls.includes(url);
+    if (failed) {
+        action("Retry", () => void reindex([]));
+        action("Replace", () => replaceSource(url));
+    }
+    else if (indexed.includes(url) && !isUpload(url)) {
+        action("Refresh", () => void reindex([url]));
+    }
+    if (isUpload(url) || indexed.includes(url) || (result?.sources.includes(url) ?? false))
+        action("Preview", () => void openPreview(url));
+    return box;
+}
+/** Remove a source and offer its address for editing, or the file picker for uploads. */
+function replaceSource(url) {
+    draft = draft.filter((u) => u !== url);
+    failedUrls = failedUrls.filter((u) => u !== url);
+    renderSources();
+    if (isUpload(url)) {
+        filePicker.click();
+        return;
+    }
+    setPanel("sources");
+    sideUrl.value = url;
+    sideUrl.focus();
+    sideUrl.select();
+    setStatus(sourcesNote, "Edit the address, then add it again.");
 }
 urlInput.addEventListener("keydown", (e) => {
     if (e.key !== "Enter")
@@ -289,8 +377,15 @@ function setView(view) {
     });
 }
 newBtn.addEventListener("click", () => {
-    questionEl.value = "";
-    setStatus(composerStatus, indexed.length ? `${plural(indexed.length, "page is", "pages are")} still indexed. Add or remove pages, or ask a new question.` : "");
+    session = crypto.randomUUID();
+    result = null;
+    previous = undefined;
+    draft = [];
+    indexed = [];
+    failedUrls = [];
+    navStatus.textContent = questionEl.value = urlInput.value = sideUrl.value = askInput.value = "";
+    setStatus(composerStatus, "");
+    renderSources();
     setView("home");
     questionEl.focus();
 });
@@ -328,7 +423,7 @@ function setCollapsed(panel, collapsed) {
 }
 // ---------- pipeline ----------
 const STAGES = [
-    { id: "retrieve", label: "Retrieve pages" },
+    { id: "retrieve", label: "Retrieve sources" },
     { id: "extract", label: "Extract content" },
     { id: "index", label: "Index passages" },
     { id: "search", label: "Find passages for the question" },
@@ -338,7 +433,7 @@ const STAGES = [
 // rag.process_urls yields these messages; map each to the stage it belongs to
 function processStage(step) {
     if (/^Loading/i.test(step))
-        return { id: "retrieve", detail: "Downloading each page" };
+        return { id: "retrieve", detail: "Reading new sources" };
     if (/^Splitting/i.test(step))
         return { id: "extract", detail: "Splitting page text into passages" };
     if (/^(Adding|Done)/i.test(step))
@@ -358,7 +453,7 @@ function renderProgress(question, n) {
     const t0 = performance.now();
     clearInterval(timer);
     timer = window.setInterval(() => { clock.textContent = `${((performance.now() - t0) / 1000).toFixed(1)} s`; }, 100);
-    answerEl.replaceChildren(el("div", { class: "progress" }, el("h2", { class: "question" }, question), el("p", { class: "dateline" }, `Analyzing ${plural(n, "source", "sources")} · `, clock), convergence(n), stageList, el("p", { class: "stage-status visually-hidden", role: "status", "aria-live": "polite", id: "stage-status" })));
+    answerEl.replaceChildren(el("div", { class: "progress" }, el("h2", { class: "question" }, question), el("p", { class: "dateline" }, `Analyzing ${plural(n, "source", "sources")} · `, clock, cancelButton()), convergence(n), stageList, el("p", { class: "stage-status visually-hidden", role: "status", "aria-live": "polite", id: "stage-status" })));
     evidenceEl.replaceChildren(el("p", { class: "panel-note" }, "Quotations appear here after they’ve been checked against their pages."));
 }
 /** The processing diagram: one line per source converging on the comparison node. */
@@ -395,7 +490,7 @@ function convergence(n) {
     return svg;
 }
 function setStage(id, detail) {
-    if (!stageList)
+    if (!stageList?.isConnected)
         return;
     const at = STAGES.findIndex((s) => s.id === id);
     stageList.querySelectorAll("li").forEach((li, i) => {
@@ -436,6 +531,7 @@ function failProgress(message, at) {
     const clock = answerEl.querySelector(".clock");
     if (clock)
         clock.replaceWith(el("span", { class: "fail-clock" }, "stopped"));
+    answerEl.querySelector(".cancel-run")?.remove();
     const retry = el("button", { type: "button", class: "btn btn-glass btn-sm" }, icon("i-retry"), "Try again");
     retry.addEventListener("click", () => analyze(lastQuestion));
     answerEl.querySelector(".progress")?.append(el("div", { class: "fail", role: "alert" }, el("p", {}, message), retry));
@@ -444,19 +540,44 @@ function failProgress(message, at) {
 /** Indexing failed because no page could be loaded. */
 class LoadError extends Error {
 }
-async function processSources(urls) {
+const STATE_DETAIL = {
+    reading: "Reading", read: "Read", indexing: "Embedding passages for", indexed: "Indexed", failed: "Couldn’t load",
+};
+async function processSources(urls, refresh = []) {
     setStage("retrieve", "Preparing the index");
     indexed = [];
     failedUrls = [];
-    const res = await fetch("/api/process", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls }) });
+    sourceStates.clear();
+    renderSources();
+    const res = await fetch("/api/process", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ urls, session, refresh }), signal: controller?.signal });
+    try {
+        await readProcess(res, urls);
+    }
+    catch (err) {
+        // the server keeps sources that finished before a cancel; show them as indexed
+        if (err instanceof Cancelled && err.sources)
+            indexed = err.sources;
+        throw err;
+    }
+}
+async function readProcess(res, urls) {
     for await (const msg of readStream(res)) {
+        // only a load failure names failed sources; a busy server or other error marks none
         if (msg.error) {
-            failedUrls = msg.failed ?? urls;
+            failedUrls = msg.failed ?? [];
             throw new LoadError(msg.error);
         }
         if (msg.step) {
             const s = processStage(msg.step);
             setStage(s.id, s.detail);
+        }
+        if (msg.source && msg.state) {
+            sourceStates.set(msg.source, msg.state);
+            const n = urls.indexOf(msg.source) + 1;
+            const id = msg.state === "indexing" || msg.state === "indexed" ? "index" : "retrieve";
+            setStage(id, `${STATE_DETAIL[msg.state]} source ${n} of ${urls.length}: ${splitUrl(msg.source).host}`);
+            renderSources();
         }
         if (msg.done) {
             indexed = msg.sources ?? urls;
@@ -467,7 +588,10 @@ async function processSources(urls) {
     throw new Error("Processing stopped before it finished. Try again.");
 }
 async function askQuestion(question) {
-    const res = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
+    const res = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, session, sources: indexed, previous: contextBox.checked ? previous : undefined,
+            ...answerSettings() }),
+        signal: controller?.signal });
     for await (const msg of readStream(res)) {
         if (msg.error)
             throw new Error(msg.error);
@@ -480,6 +604,15 @@ async function askQuestion(question) {
 }
 function setRunning(on) {
     running = on;
+    if (on)
+        controller = new AbortController();
+    else {
+        controller = null;
+        activeJob = null;
+    }
+    cancelSources.hidden = !on;
+    toolsBar.hidden = on || !result;
+    lockActions(on);
     [analyzeBtn, askBtn, addBtn].forEach((b) => { b.disabled = on; b.toggleAttribute("aria-busy", on); });
     askBtn.textContent = on ? "Analyzing…" : "Analyze sources";
     navStatus.textContent = on ? "Analyzing" : indexed.length ? plural(indexed.length, "source indexed", "sources indexed") : "";
@@ -488,7 +621,7 @@ function setRunning(on) {
     renderSources();
 }
 async function analyze(question) {
-    if (running)
+    if (running || uploading || !draft.length)
         return;
     lastQuestion = question;
     askInput.value = question;
@@ -500,6 +633,17 @@ async function analyze(question) {
         setView("workspace");
     setPanel("answer");
     try {
+        // Another tab or a server restart can replace the in-memory collection.
+        if (!needsIndex()) {
+            const status = await fetch("/api/status", { cache: "no-store" });
+            if (!status.ok)
+                throw new Error(await errorText(status));
+            const active = await status.json();
+            if (active.session !== session || !sameSet(active.sources, indexed))
+                indexed = [];
+            else
+                indexed = active.sources;
+        }
         if (needsIndex())
             await processSources([...draft]);
         else
@@ -508,16 +652,76 @@ async function analyze(question) {
         const res = await askQuestion(question);
         clearInterval(timer);
         result = res;
+        previous = res.id;
+        askInput.value = "";
+        contextBox.checked = true;
         setRunning(false);
         transition(() => renderAnswer(res));
         answerEl.focus({ preventScroll: true });
     }
     catch (err) {
+        setRunning(false);
+        if (wasCancelled(err)) {
+            stopProgress();
+            return;
+        }
         // a failed load means the pages never arrived, whichever stage the last progress message named
         const loadFailed = err instanceof LoadError;
-        setRunning(false);
         failProgress(errorMessage(err), loadFailed ? "retrieve" : undefined);
     }
+}
+const wasCancelled = (err) => err instanceof Cancelled || (err instanceof DOMException && err.name === "AbortError");
+function cancelButton() {
+    const btn = el("button", { type: "button", class: "btn btn-glass btn-sm cancel-run" }, "Cancel");
+    btn.addEventListener("click", cancelRun);
+    return btn;
+}
+/** Stops the running stream now. The server stops at its next checkpoint; a model call in flight finishes first. */
+function cancelRun() {
+    if (!running)
+        return;
+    if (activeJob)
+        void fetch(`/api/jobs/${activeJob}/cancel`, { method: "POST" }).catch(() => undefined);
+    controller?.abort();
+}
+/** Progress view after a cancellation: neutral, not a failure. Finished sources stay indexed on the server. */
+function stopProgress() {
+    clearInterval(timer);
+    stageList?.querySelectorAll("li.active").forEach((li) => {
+        li.classList.remove("active");
+        li.querySelector(".stage-detail").textContent = "Cancelled";
+    });
+    answerEl.querySelector(".clock")?.replaceWith(el("span", { class: "fail-clock" }, "cancelled"));
+    answerEl.querySelector(".cancel-run")?.remove();
+    const again = el("button", { type: "button", class: "btn btn-glass btn-sm" }, icon("i-retry"), "Run again");
+    again.addEventListener("click", () => analyze(lastQuestion));
+    answerEl.querySelector(".progress")?.append(el("div", { class: "stopped", role: "status" }, el("p", {}, "Analysis cancelled. Sources that finished indexing are kept for the next run."), again));
+    delete answerEl.dataset.stage;
+    setStatus(sourcesNote, "");
+}
+/** Index the draft again without asking a question: retries failed sources and refetches `refresh`. */
+async function reindex(refresh) {
+    if (running || uploading || !draft.length)
+        return;
+    setRunning(true);
+    setStatus(sourcesNote, refresh.length ? "Fetching the page again…" : "Retrying sources that couldn’t load…");
+    let message = "", isError = false;
+    try {
+        await processSources([...draft], refresh);
+        const missing = failedUrls.filter((u) => draft.includes(u)).length;
+        message = missing ? `${plural(missing, "source still couldn’t", "sources still couldn’t")} be loaded.` : "Sources are up to date.";
+        isError = missing > 0;
+    }
+    catch (err) {
+        if (wasCancelled(err))
+            message = "Cancelled. Sources that finished indexing are kept.";
+        else {
+            message = errorMessage(err);
+            isError = true;
+        }
+    }
+    setRunning(false);
+    setStatus(sourcesNote, message, isError);
 }
 composer.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -529,7 +733,7 @@ composer.addEventListener("submit", (e) => {
     }
     const question = questionEl.value.trim();
     if (!draft.length) {
-        setStatus(composerStatus, "Add at least one page URL.", true);
+        setStatus(composerStatus, "Add a URL or file.", true);
         urlInput.focus();
         return;
     }
@@ -549,7 +753,7 @@ askForm.addEventListener("submit", (e) => {
         return;
     }
     if (!draft.length) {
-        setStatus(sourcesNote, "Add at least one page URL first.", true);
+        setStatus(sourcesNote, "Add a URL or file first.", true);
         setPanel("sources");
         sideUrl.focus();
         return;
@@ -567,17 +771,23 @@ function cite(fi, si, st) {
     }, String(st.source));
     return btn;
 }
-function renderAnswer({ question, summary_html, findings, sources, seconds }) {
+function summaryWarning(numbers = []) {
+    return numbers.length ? `Check before relying on this summary. Not found in any verified quote: ${numbers.join(", ")}.` : "";
+}
+function renderAnswer({ question, summary_html, summary_unquoted_numbers, findings, sources, seconds, cached, source_info }) {
     const n = sources.length;
     const count = (s) => findings.filter((f) => f.status === s).length;
     const answer = el("div", { class: "short-answer" });
     answer.innerHTML = summary_html; // server renders markdown with raw HTML disabled
     answer.querySelectorAll("a").forEach((a) => { a.target = "_blank"; a.rel = "noopener noreferrer"; });
+    const warning = summaryWarning(summary_unquoted_numbers);
     const dateline = el("p", { class: "dateline" }, `${plural(n, "source", "sources")} · ${plural(findings.length, "point", "points")} · ${plural(count("conflict"), "conflict", "conflicts")} · ${seconds.toFixed(1)} s`);
     const out = [el("header", { class: "answer-head" }, el("h2", { class: "question" }, question), dateline),
-        el("section", { class: "block", "aria-labelledby": "h-short" }, el("h3", { id: "h-short" }, "Short answer"), answer)];
+        el("section", { class: "block", "aria-labelledby": "h-short" }, el("h3", { id: "h-short" }, "Short answer"), answer, ...(warning ? [el("p", { class: "notice" }, warning)] : []))];
+    if (cached)
+        out.push(el("p", { class: "notice" }, `Reused the answer to “${cached.question}”, an equivalent question about the same sources. To get a fresh answer, choose “Always ask again” or clear saved answers in Settings.`));
     if (n === 1)
-        out.push(el("p", { class: "notice" }, "Only one page had passages on this question, so there is nothing to compare. Add pages that cover it to see where they agree and disagree."));
+        out.push(el("p", { class: "notice" }, "This answer uses one source. Add another to compare their claims."));
     if (!findings.length)
         out.push(el("p", { class: "notice" }, "The pages don’t address this question directly. Try rephrasing it, or add a page that covers it."));
     if (findings.length && n > 1)
@@ -592,6 +802,10 @@ function renderAnswer({ question, summary_html, findings, sources, seconds }) {
     group("agreed", "Common ground", "h-agreed", agreedCard);
     group("conflict", "Contradictions", "h-conflict", conflictCard);
     group("single", "Unique perspectives", "h-single", singleCard);
+    if (source_info?.length) {
+        const known = (v) => v === "unknown" ? "not stated" : v;
+        out.push(el("section", { class: "block", "aria-labelledby": "h-about" }, el("h3", { id: "h-about" }, "About the sources"), el("p", { class: "block-note" }, "Read from each source’s address and opening text. Sources that repeat another count once toward agreement."), el("ol", { class: "source-info" }, ...source_info.map((info) => el("li", {}, el("strong", {}, info.title === "unknown" ? info.name : info.title), el("span", {}, ` · ${info.kind}${info.site !== "unknown" ? ` · ${info.site}` : ""} · published ${known(info.published)} · author ${known(info.author)}`), ...(info.duplicate_of ? [el("span", { class: "dup-note" }, ` · repeats source ${info.duplicate_of}`)] : []))))));
+    }
     const follow = followUps(findings);
     if (follow.length) {
         out.push(el("section", { class: "block", "aria-labelledby": "h-follow" }, el("h3", { id: "h-follow" }, "Follow-up questions"), el("p", { class: "block-note" }, "Suggested from the points above. Each runs a new comparison on the same sources."), el("ul", { class: "follow" }, ...follow.map((q) => {
@@ -632,21 +846,38 @@ function matrix(findings, sources) {
 }
 function unverifiedNote(f) {
     const n = f.statements.filter((s) => !s.verified).length;
-    return n ? el("span", { class: "unverified-count" }, plural(n, "quote not found in its page", "quotes not found in their pages")) : null;
+    if (n)
+        return el("span", { class: "unverified-count" }, plural(n, "quote not found in its page", "quotes not found in their pages"));
+    // quotes check out, but the claim or a paraphrase states a number its quotes don't contain
+    return f.support === "partially supported"
+        ? el("span", { class: "unverified-count", title: "A number in this claim does not appear in its quotes. Check the quotes before relying on it." }, "Partially supported")
+        : null;
+}
+/** Evidence strength label with its reason; turns saved before labels existed have none. */
+function strengthLine(f) {
+    return f.strength ? [el("p", { class: `strength strength-${f.strength}` }, el("strong", {}, f.strength[0].toUpperCase() + f.strength.slice(1)), ` · ${f.strength_reason ?? ""}`)] : [];
 }
 function agreedCard(f, fi) {
     const by = statementsBySource(f, fi);
     const note = unverifiedNote(f);
-    return el("article", { class: "finding", id: `finding-${fi}`, tabindex: "-1" }, el("h4", {}, f.point), el("p", { class: "agree-by" }, `${plural(by.size, "source agrees", "sources agree")}`, ...(note ? [" · ", note] : [])), el("ul", { class: "says-list" }, ...[...by.values()].flat().map(({ st, si }) => el("li", { "data-ref": `${fi}-${si}` }, cite(fi, si, st), el("span", {}, st.says)))));
+    return el("article", { class: "finding", id: `finding-${fi}`, tabindex: "-1" }, el("h4", {}, f.point), ...strengthLine(f), el("p", { class: "agree-by" }, `${plural(by.size, "source agrees", "sources agree")}`, ...(note ? [" · ", note] : [])), el("ul", { class: "says-list" }, ...[...by.values()].flat().map(({ st, si }) => el("li", { "data-ref": `${fi}-${si}` }, cite(fi, si, st), el("span", {}, st.says)))));
 }
 function conflictCard(f, fi) {
     const by = statementsBySource(f, fi);
     const note = unverifiedNote(f);
-    return el("article", { class: "finding conflict", id: `finding-${fi}`, tabindex: "-1" }, el("h4", {}, f.point), ...(note ? [el("p", { class: "agree-by" }, note)] : []), el("div", { class: "versus", style: `--cols:${Math.min(by.size, 3)}` }, ...[...by.entries()].map(([src, items]) => el("div", { class: "side", "data-src": String(src) }, el("p", { class: "side-head" }, el("span", { class: "num" }, String(src)), shortLabel(result?.sources[src - 1] ?? "", result?.sources ?? [])), ...items.map(({ st, si }) => el("div", { class: "side-statement", "data-ref": `${fi}-${si}` }, el("p", { class: "says" }, st.says), el("blockquote", { class: st.verified ? "" : "unverified" }, `“${st.quote}”`), ...(st.verified ? [] : [el("p", { class: "flag" }, "Not found in the page")]), cite(fi, si, st)))))));
+    return el("article", { class: "finding conflict", id: `finding-${fi}`, tabindex: "-1" }, el("h4", {}, f.point), ...strengthLine(f), ...(note ? [el("p", { class: "agree-by" }, note)] : []), el("div", { class: "versus", style: `--cols:${Math.min(by.size, 3)}` }, ...[...by.entries()].map(([src, items]) => el("div", { class: "side", "data-src": String(src) }, el("p", { class: "side-head" }, el("span", { class: "num" }, String(src)), shortLabel(result?.sources[src - 1] ?? "", result?.sources ?? [])), ...items.map(({ st, si }) => el("div", { class: "side-statement", "data-ref": `${fi}-${si}` }, el("p", { class: "says" }, st.says), el("blockquote", { class: st.verified ? "" : "unverified" }, `“${st.quote}”`), ...(st.verified ? [] : [el("p", { class: "flag" }, "Not found in the page")]), ...stated(f, st), cite(fi, si, st)))))));
+}
+/** The numbers and dates a conflicting quote states, so the disagreement is easy to see. */
+function stated(f, st) {
+    const d = f.differences?.find((x) => x.source === st.source && x.quote === st.quote);
+    if (!d || !(d.numbers.length || d.dates.length))
+        return [];
+    return [el("p", { class: "stated" }, [d.dates.length ? `Dates: ${d.dates.join(", ")}` : "", d.numbers.length ? `Numbers: ${d.numbers.join(", ")}` : ""].filter(Boolean).join(" · "))];
 }
 function singleCard(f, fi) {
     const [{ st, si }] = [...statementsBySource(f, fi).values()].flat();
-    return el("article", { class: "finding single", id: `finding-${fi}`, tabindex: "-1" }, el("h4", {}, f.point), el("p", { class: "single-says", "data-ref": `${fi}-${si}` }, cite(fi, si, st), el("span", {}, st.says)), ...(f.statements.length > 1 ? [el("p", { class: "block-note" }, `${f.statements.length} statements from this source.`)] : []));
+    const note = unverifiedNote(f);
+    return el("article", { class: "finding single", id: `finding-${fi}`, tabindex: "-1" }, el("h4", {}, f.point), ...strengthLine(f), ...(note ? [el("p", { class: "agree-by" }, note)] : []), el("p", { class: "single-says", "data-ref": `${fi}-${si}` }, cite(fi, si, st), el("span", {}, st.says)), ...(f.statements.length > 1 ? [el("p", { class: "block-note" }, `${f.statements.length} statements from this source.`)] : []));
 }
 /** Follow-up questions built from the real findings: open conflicts and single-source claims first. */
 function followUps(findings) {
@@ -668,7 +899,7 @@ function renderEvidence(findings, sources) {
         const quotes = findings.flatMap((f, fi) => f.statements.map((st, si) => ({ f, fi, st, si }))).filter(({ st }) => st.source === src);
         const { host, path } = splitUrl(url);
         return el("section", { class: "ev-source", "data-src": String(src), "aria-label": `Source ${src}, ${host}` }, el("header", { class: "ev-head" }, el("span", { class: "num" }, String(src)), el("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, el("span", { class: "host" }, host), el("span", { class: "path" }, path))), quotes.length
-            ? el("ol", { class: "quotes" }, ...quotes.map(({ f, fi, st, si }) => el("li", { class: `quote${st.verified ? "" : " unverified"}`, id: `ev-${fi}-${si}`, "data-ref": `${fi}-${si}`, "data-src": String(src), tabindex: "-1" }, el("p", { class: "quote-point" }, el("a", { href: `#finding-${fi}` }, f.point)), el("blockquote", {}, `“${st.quote}”`), el("p", { class: "quote-check" }, icon(st.verified ? "i-check" : "i-cross"), st.verified ? "Found word for word in the page" : "Not found in the page. The model may have paraphrased it.", el("span", { class: "pid" }, st.passage_id)))))
+            ? el("ol", { class: "quotes" }, ...quotes.map(({ f, fi, st, si }) => el("li", { class: `quote${st.verified ? "" : " unverified"}`, id: `ev-${fi}-${si}`, "data-ref": `${fi}-${si}`, "data-src": String(src), tabindex: "-1" }, el("p", { class: "quote-point" }, el("a", { href: `#finding-${fi}` }, f.point)), el("blockquote", {}, `“${st.quote}”`), el("p", { class: "quote-check" }, icon(st.verified ? "i-check" : "i-cross"), st.verified ? "Matched in the extracted text" : "No match in the extracted text", el("span", { class: "pid" }, st.passage_id)), passageView(st), el("button", { type: "button", class: "link-btn show-doc", "data-source": url, "data-location": st.location ?? "", "data-quote": st.quote }, "Show in document"))))
             : el("p", { class: "panel-note" }, "Not quoted in this answer."));
     });
     evidenceEl.replaceChildren(...groups);
@@ -691,12 +922,15 @@ function openEvidence(ref) {
         setCollapsed(panel, false);
     if (narrow.matches)
         setPanel("evidence");
+    const passage = target.querySelector("details");
+    if (passage)
+        passage.open = true;
     highlight(ref, target.dataset.src ?? null);
     target.classList.remove("flash");
     void target.offsetWidth;
     target.classList.add("flash");
     requestAnimationFrame(() => {
-        target.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "center" });
+        target.scrollIntoView({ behavior: gwReducedMotion() ? "auto" : "smooth", block: "center" });
         target.focus({ preventScroll: true });
     });
 }
@@ -917,25 +1151,25 @@ const field = (() => {
     }
     function kick() {
         cancelAnimationFrame(raf);
-        if (reducedMotion.matches || document.hidden)
+        if (gwReducedMotion() || document.hidden)
             draw(true);
         else
             raf = requestAnimationFrame(loop);
     }
     addEventListener("resize", resize);
     document.addEventListener("visibilitychange", kick);
-    reducedMotion.addEventListener("change", kick);
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readInk(); kick(); });
+    // prefs.js fires gw-prefs when the theme or motion setting changes, by choice or by the system
+    addEventListener("gw-prefs", () => { readInk(); kick(); });
     readInk();
     resize();
     return {
-        setSources(n) { sources = n; targets(); if (reducedMotion.matches)
+        setSources(n) { sources = n; targets(); if (gwReducedMotion())
             draw(true); },
-        setMode(m) { mode = m; if (reducedMotion.matches)
+        setMode(m) { mode = m; if (gwReducedMotion())
             draw(true); },
-        setLayout(l) { layout = l; targets(); if (reducedMotion.matches)
+        setLayout(l) { layout = l; targets(); if (gwReducedMotion())
             draw(true); },
-        setFocus(n) { focus = n; if (reducedMotion.matches)
+        setFocus(n) { focus = n; if (gwReducedMotion())
             draw(true); },
     };
 })();
@@ -945,13 +1179,651 @@ if (navigator.userAgentData?.brands.some((b) => b.brand === "Chromium")) {
     document.documentElement.classList.add("has-lens");
 }
 renderSources();
-// Restore state after a page reload
-fetch("/api/status").then((r) => r.json()).then(({ sources }) => {
-    if (!sources.length)
+// ---------- research workspace ----------
+function lockActions(locked) {
+    for (const b of document.querySelectorAll(".upload, #sessions-btn, #history-btn, #new-btn, #example-btn, #add-source-form button, .follow-btn, .remove"))
+        b.disabled = locked;
+    sideUrl.disabled = urlInput.disabled = locked;
+}
+function passageView(st) {
+    const p = el("p");
+    // Python offsets count Unicode code points, including non-BMP characters.
+    const chars = Array.from(st.passage);
+    let cursor = 0;
+    for (const [start, end] of st.spans) {
+        p.append(chars.slice(cursor, start).join(""), el("mark", {}, chars.slice(start, end).join("")));
+        cursor = end;
+    }
+    p.append(chars.slice(cursor).join(""));
+    return el("details", { class: "passage" }, el("summary", {}, st.location ? st.location + " · View passage" : "Original passage"), p);
+}
+document.querySelectorAll(".upload").forEach(b => b.addEventListener("click", () => filePicker.click()));
+filePicker.addEventListener("change", () => {
+    const files = Array.from(filePicker.files ?? []);
+    filePicker.value = "";
+    void uploadFiles(files);
+});
+const dropHint = $("drop-hint");
+document.addEventListener("dragover", event => {
+    if (!event.dataTransfer?.types.includes("Files"))
         return;
-    indexed = [...sources];
-    draft = [...sources];
-    renderSources(sources);
-    navStatus.textContent = plural(indexed.length, "source indexed", "sources indexed");
-    setStatus(composerStatus, `${plural(sources.length, "page from your last session is", "pages from your last session are")} still indexed. Ask a question, or change the pages.`);
+    event.preventDefault();
+    const blocked = running || uploading || !!document.querySelector("dialog[open]");
+    event.dataTransfer.dropEffect = blocked ? "none" : "copy";
+    dropHint.hidden = blocked;
+});
+document.addEventListener("dragleave", event => {
+    if (!event.relatedTarget)
+        dropHint.hidden = true;
+});
+document.addEventListener("drop", event => {
+    if (!event.dataTransfer?.types.includes("Files"))
+        return;
+    event.preventDefault();
+    dropHint.hidden = true;
+    if (!document.querySelector("dialog[open]"))
+        void uploadFiles(Array.from(event.dataTransfer.files));
+});
+async function uploadFiles(files) {
+    if (!files.length || running || uploading)
+        return;
+    if (homeEl.hidden) {
+        setPanel("sources");
+        if ($("panel-sources").dataset.collapsed === "true")
+            setCollapsed($("panel-sources"), false);
+    }
+    const status = homeEl.hidden ? sourcesNote : composerStatus;
+    if (draft.length + files.length > MAX_SOURCES)
+        return setStatus(status, "Choose up to 10 sources in total.", true);
+    uploading = true;
+    lockActions(true);
+    analyzeBtn.disabled = askBtn.disabled = addBtn.disabled = true;
+    const added = [];
+    const errors = [];
+    for (const file of files) {
+        setStatus(status, "Reading " + file.name + "…");
+        try {
+            if (!/\.(pdf|txt|md|docx|xlsx?|csv)$/i.test(file.name))
+                throw new Error("Choose PDF, TXT, MD, DOCX, XLSX, XLS or CSV.");
+            if (file.size > 15 * 1024 * 1024)
+                throw new Error("Maximum size is 15 MB.");
+            const response = await fetch("/api/files?name=" + encodeURIComponent(file.name), {
+                method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" }
+            });
+            if (!response.ok)
+                throw new Error(await errorText(response));
+            const { source, size } = await response.json();
+            fileSizes.set(source, size);
+            if (!draft.includes(source)) {
+                draft.push(source);
+                added.push(source);
+            }
+        }
+        catch (err) {
+            errors.push(file.name + " · " + errorMessage(err));
+        }
+    }
+    uploading = false;
+    lockActions(false);
+    analyzeBtn.disabled = askBtn.disabled = addBtn.disabled = false;
+    renderSources(added);
+    const message = added.length ? plural(added.length, "file added.", "files added.") : "";
+    setStatus(status, [message, ...errors].filter(Boolean).join(" ") || "Already added.", !!errors.length);
+}
+async function api(url, init) {
+    const res = await fetch(url, init);
+    if (!res.ok)
+        throw new Error(await errorText(res));
+    return (res.status === 204 ? undefined : await res.json());
+}
+const jsonBody = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+/** SQLite timestamps are UTC without a zone marker. */
+const when = (stamp) => stamp ? new Date(stamp.replace(" ", "T") + "Z").toLocaleString() : "Date unknown";
+function bytes(n) {
+    return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
+}
+const sessionList = $("session-list");
+const fileList = $("file-list");
+const libSearch = $("lib-search");
+const libFolder = $("lib-folder");
+const libSort = $("lib-sort");
+const compareBtn = $("compare-btn");
+const compareHint = $("compare-hint");
+const ALL = " all", UNFILED = " unfiled"; // folder names are trimmed, so a leading space can't clash
+const picked = new Set();
+let expandSession = null;
+async function openSavedTurn(id, turnId) {
+    const saved = await api(`/api/sessions/${id}/${turnId}`);
+    library.close();
+    session = id;
+    previous = saved.id;
+    result = saved;
+    for (const [source, size] of Object.entries(saved.sizes ?? {}))
+        fileSizes.set(source, size);
+    draft = [...saved.sources];
+    indexed = [];
+    failedUrls = [];
+    contextBox.checked = true;
+    askInput.value = sideUrl.value = "";
+    navStatus.textContent = "Saved";
+    toolsBar.hidden = false;
+    setView("workspace");
+    setPanel("answer");
+    renderAnswer(saved);
+    answerEl.parentElement.scrollTop = 0;
+    window.scrollTo(0, 0);
+}
+function setLibTab(tab) {
+    for (const name of ["sessions", "files"]) {
+        const button = $(`tab-lib-${name}`);
+        button.setAttribute("aria-selected", String(name === tab));
+        button.tabIndex = name === tab ? 0 : -1;
+        $(`lib-${name}`).hidden = name !== tab;
+    }
+    void (tab === "sessions" ? loadSessions() : loadFiles());
+}
+for (const name of ["sessions", "files"]) {
+    const button = $(`tab-lib-${name}`);
+    button.addEventListener("click", () => setLibTab(name));
+    button.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft")
+            return;
+        const other = name === "sessions" ? "files" : "sessions";
+        setLibTab(other);
+        $(`tab-lib-${other}`).focus();
+    });
+}
+function openLibrary(focus = null) {
+    expandSession = focus;
+    picked.clear();
+    if (!library.open)
+        library.showModal();
+    setLibTab("sessions");
+}
+$("sessions-btn").onclick = () => openLibrary();
+$("history-btn").onclick = () => openLibrary(session);
+let searchTimer = 0;
+libSearch.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = window.setTimeout(loadSessions, 200); });
+libFolder.addEventListener("change", () => void loadSessions());
+libSort.addEventListener("change", () => void loadSessions());
+async function loadSessions() {
+    const [sort, direction] = libSort.value.split(":");
+    const params = new URLSearchParams({ q: libSearch.value, sort, direction });
+    const folder = libFolder.value || ALL;
+    if (folder !== ALL)
+        params.set("folder", folder === UNFILED ? "" : folder);
+    sessionList.setAttribute("aria-busy", "true");
+    try {
+        const data = await api("/api/library?" + params);
+        libFolder.replaceChildren(el("option", { value: ALL }, "All folders"), el("option", { value: UNFILED }, "Unfiled"), ...data.folders.map((f) => el("option", { value: f }, f)));
+        libFolder.value = data.folders.includes(folder) || folder === UNFILED ? folder : ALL;
+        for (const id of [...picked])
+            if (!data.sessions.some((s) => s.id === id))
+                picked.delete(id);
+        updateCompare();
+        if (!data.sessions.length) {
+            sessionList.replaceChildren(el("p", { class: "panel-note" }, libSearch.value || folder !== ALL
+                ? "No saved sessions match. Clear the search or choose another folder."
+                : "Your first completed analysis will appear here automatically."));
+            return;
+        }
+        sessionList.replaceChildren(el("ul", { class: "lib-list" }, ...data.sessions.map((s) => sessionRow(s, data.folders))));
+        if (expandSession) {
+            const row = sessionList.querySelector(`[data-id="${CSS.escape(expandSession)}"] details`);
+            if (row) {
+                row.open = true;
+                row.scrollIntoView({ block: "nearest" });
+            }
+            else if (expandSession === session)
+                sessionList.prepend(el("p", { class: "notice" }, "This session has no saved answers yet."));
+            expandSession = null;
+        }
+    }
+    catch (err) {
+        sessionList.replaceChildren(el("p", { class: "panel-note error" }, errorMessage(err)));
+    }
+    finally {
+        sessionList.removeAttribute("aria-busy");
+    }
+}
+function updateCompare() {
+    compareBtn.hidden = picked.size !== 2;
+    compareHint.textContent = picked.size === 2 ? "Two sessions selected." : picked.size === 1
+        ? "Select one more session to compare." : "Select two sessions to compare them.";
+}
+function sessionRow(s, folders) {
+    const li = el("li", { class: "lib-item", "data-id": s.id });
+    const check = el("input", { type: "checkbox", "aria-label": `Select ${s.title} for comparison` });
+    check.checked = picked.has(s.id);
+    check.addEventListener("change", () => {
+        if (check.checked && picked.size >= 2) {
+            check.checked = false;
+            compareHint.textContent = "Compare two sessions at a time.";
+            return;
+        }
+        if (check.checked)
+            picked.add(s.id);
+        else
+            picked.delete(s.id);
+        updateCompare();
+    });
+    const title = el("button", { type: "button", class: "lib-title" }, ...(s.pinned ? [el("span", { class: "pin-mark" }, "Pinned · ")] : []), s.title);
+    title.addEventListener("click", () => run(title, () => openSavedTurn(s.id, s.latest)));
+    title.disabled = !s.latest || running;
+    const meta = el("p", { class: "lib-meta" }, [plural(s.questions, "question", "questions"), plural(s.sources.length, "source", "sources"),
+        "Updated " + when(s.updated), ...(s.folder ? ["Folder: " + s.folder] : []), ...(s.id === session ? ["Open now"] : [])].join(" · "));
+    const turns = el("details", { class: "lib-turns" }, el("summary", {}, "Questions and sources"));
+    turns.addEventListener("toggle", () => { if (turns.open && turns.children.length === 1)
+        void fillTurns(turns, s.id); }, { once: false });
+    const actions = el("div", { class: "lib-actions" });
+    const action = (label, handler, attrs = {}) => {
+        const b = el("button", { type: "button", class: "link-btn", ...attrs }, label);
+        b.addEventListener("click", handler);
+        actions.append(b);
+        return b;
+    };
+    action(s.pinned ? "Unpin" : "Pin", () => void patchSession(s.id, { pinned: !s.pinned }), { "aria-pressed": String(s.pinned) });
+    action("Rename", () => inlineEdit(li, "Session title", s.title, (v) => patchSession(s.id, { title: v }), 120));
+    action("Folder", () => inlineEdit(li, "Folder (leave empty for none)", s.folder, (v) => patchSession(s.id, { folder: v }), 60, folders));
+    action("Delete", () => confirmInline(li, `Delete “${s.title}”, its ${plural(s.questions, "answer", "answers")} and saved passages? Uploaded files stay in the Files tab.`, "Delete session", async () => {
+        await api(`/api/sessions/${s.id}`, { method: "DELETE" });
+        picked.delete(s.id);
+        if (s.id === session) {
+            // the server dropped this session's index; start fresh and keep what is on screen
+            session = crypto.randomUUID();
+            previous = undefined;
+            indexed = [];
+            navStatus.textContent = "";
+            renderSources();
+        }
+        await loadSessions();
+    }));
+    li.append(check, el("div", { class: "lib-main" }, title, meta, turns), actions);
+    return li;
+}
+async function fillTurns(box, id) {
+    const note = el("p", { class: "panel-note" }, "Loading…");
+    box.append(note);
+    try {
+        const detail = await api(`/api/sessions/${id}`);
+        note.remove();
+        box.append(el("ul", { class: "lib-sources", "aria-label": "Sources" }, ...detail.sources.map((src) => el("li", {}, ...fileIcon(src), isUpload(src) ? splitUrl(src).host : src))));
+        for (const t of [...detail.turns].reverse()) {
+            const b = el("button", { type: "button", class: "lib-turn" }, t.question, el("small", {}, when(t.created) + (t.id === previous && id === session ? " · Viewing" : "")));
+            b.addEventListener("click", () => run(b, () => openSavedTurn(id, t.id)));
+            b.disabled = running;
+            box.append(b);
+        }
+    }
+    catch (err) {
+        note.textContent = errorMessage(err);
+        note.classList.add("error");
+    }
+}
+/** Disable a control while an async action runs, and show its error in the list. */
+async function run(control, action) {
+    control.disabled = true;
+    try {
+        await action();
+    }
+    catch (err) {
+        sessionList.prepend(el("p", { class: "panel-note error", role: "alert" }, errorMessage(err)));
+    }
+    finally {
+        control.disabled = false;
+    }
+}
+async function patchSession(id, changes) {
+    try {
+        await api(`/api/sessions/${id}`, jsonBody("PATCH", changes));
+        await loadSessions();
+    }
+    catch (err) {
+        sessionList.prepend(el("p", { class: "panel-note error", role: "alert" }, errorMessage(err)));
+    }
+}
+/** Swap a row's actions for a one-field form. Enter saves; Escape cancels. */
+function inlineEdit(row, label, value, save, max, options = []) {
+    const input = el("input", { type: "text", value, maxlength: String(max), "aria-label": label, placeholder: label });
+    const listId = "folders-" + Math.random().toString(36).slice(2);
+    if (options.length)
+        input.setAttribute("list", listId);
+    const form = el("form", { class: "inline-edit" }, input, ...(options.length ? [el("datalist", { id: listId }, ...options.map((o) => el("option", { value: o })))] : []), el("button", { type: "submit", class: "btn btn-glass btn-sm" }, "Save"), el("button", { type: "button", class: "link-btn" }, "Cancel"));
+    const actions = row.querySelector(".lib-actions");
+    actions.replaceWith(form);
+    const restore = () => form.replaceWith(actions);
+    form.querySelector(".link-btn").addEventListener("click", restore);
+    input.addEventListener("keydown", (e) => { if (e.key === "Escape") {
+        e.preventDefault();
+        restore();
+    } });
+    form.addEventListener("submit", (e) => { e.preventDefault(); void save(input.value); });
+    input.focus();
+    input.select();
+}
+function confirmInline(row, message, label, confirmAction) {
+    const actions = row.querySelector(".lib-actions, .file-actions");
+    const yes = el("button", { type: "button", class: "btn btn-glass btn-sm danger" }, label);
+    const no = el("button", { type: "button", class: "link-btn" }, "Cancel");
+    const box = el("div", { class: "confirm", role: "alertdialog", "aria-label": label }, el("p", {}, message), yes, no);
+    actions.replaceWith(box);
+    no.addEventListener("click", () => box.replaceWith(actions));
+    yes.addEventListener("click", async () => {
+        yes.disabled = no.disabled = true;
+        try {
+            await confirmAction();
+        }
+        catch (err) {
+            box.replaceWith(actions);
+            row.append(el("p", { class: "panel-note error", role: "alert" }, errorMessage(err)));
+        }
+    });
+    no.focus();
+}
+compareBtn.addEventListener("click", async () => {
+    const [a, b] = [...picked];
+    try {
+        const data = await api(`/api/library/compare?a=${a}&b=${b}`);
+        const back = el("button", { type: "button", class: "btn btn-glass btn-sm" }, "Back to sessions");
+        back.addEventListener("click", () => void loadSessions());
+        sessionList.replaceChildren(back, el("p", { class: "panel-note" }, data.shared_sources.length
+            ? `${plural(data.shared_sources.length, "source", "sources")} in common.` : "No sources in common."), el("div", { class: "compare-grid" }, ...data.sessions.map((s) => el("section", { class: "compare-col", "aria-label": s.title }, el("h3", {}, s.title), el("p", { class: "lib-meta" }, `${plural(s.turns.length, "question", "questions")} · Updated ${when(s.updated)}`), el("h4", {}, "Sources"), el("ul", { class: "lib-sources" }, ...s.sources.map((src) => el("li", {}, isUpload(src) ? splitUrl(src).host : src, ...(data.shared_sources.includes(src) ? [el("span", { class: "shared" }, " · in both")] : [])))), el("h4", {}, "Answers"), ...s.turns.map((t) => el("article", { class: "compare-turn" }, el("p", { class: "compare-q" }, t.question), el("p", {}, t.summary || "No summary."), el("p", { class: "lib-meta" }, `${plural(t.counts.agreed, "agreement", "agreements")} · ${plural(t.counts.conflict, "conflict", "conflicts")} · ${plural(t.counts.single, "single-source point", "single-source points")}`)))))));
+        back.focus();
+    }
+    catch (err) {
+        sessionList.prepend(el("p", { class: "panel-note error", role: "alert" }, errorMessage(err)));
+    }
+});
+async function loadFiles() {
+    fileList.setAttribute("aria-busy", "true");
+    try {
+        const files = await api("/api/files");
+        if (!files.length) {
+            fileList.replaceChildren(el("p", { class: "panel-note" }, "No uploaded files."));
+            return;
+        }
+        fileList.replaceChildren(el("ul", { class: "lib-list" }, ...files.map((f) => {
+            const inDraft = draft.includes(f.source) || f.active;
+            const usage = f.sessions ? `Cited in ${plural(f.sessions, "saved session", "saved sessions")}` : "Not cited by saved research";
+            const li = el("li", { class: "lib-item file-item" });
+            const name = el("button", { type: "button", class: "lib-title" }, ...fileIcon(f.source), f.name);
+            name.addEventListener("click", () => void openPreview(f.source));
+            const actions = el("div", { class: "file-actions" }, el("a", { class: "link-btn", href: f.source, download: f.name }, "Download"));
+            const del = el("button", { type: "button", class: "link-btn" }, "Delete");
+            del.disabled = f.sessions > 0 || inDraft || running;
+            del.title = f.sessions ? "Delete the sessions that cite this file first." : inDraft ? "Remove it from the current sources first." : "";
+            del.addEventListener("click", () => confirmInline(li, `Permanently delete ${f.name}? This can’t be undone.`, "Delete file", async () => {
+                await api(f.source, { method: "DELETE" });
+                await loadFiles();
+            }));
+            actions.append(del);
+            li.append(el("div", { class: "lib-main" }, name, el("p", { class: "lib-meta" }, [f.name.split(".").pop().toUpperCase(), bytes(f.size), "Added " + when(f.created), usage,
+                ...(inDraft ? ["In the current workspace"] : [])].join(" · "))), actions);
+            return li;
+        })));
+    }
+    catch (err) {
+        fileList.replaceChildren(el("p", { class: "panel-note error" }, errorMessage(err)));
+    }
+    finally {
+        fileList.removeAttribute("aria-busy");
+    }
+}
+const previewDialog = $("preview");
+const previewBody = $("preview-body");
+const previewFind = $("preview-find");
+const previewNav = $("preview-nav");
+const previewMode = $("preview-mode");
+const previewCount = $("preview-count");
+let doc = null;
+let showSource = false;
+let zoom = 1;
+let matches = [];
+let matchAt = 0;
+const KIND_LABEL = {
+    pdf: "PDF · extracted text", text: "Text", markdown: "Markdown", docx: "Word document", table: "Table", web: "Saved web passages",
+};
+let previewSeq = 0;
+async function openPreview(source, location = "", quote = "") {
+    const seq = ++previewSeq; // a slow earlier preview must not replace a later one
+    doc = null;
+    previewFind.value = "";
+    previewBody.replaceChildren(el("p", { class: "panel-note" }, "Loading…"));
+    $("preview-title").textContent = isUpload(source) ? splitUrl(source).host : source;
+    if (!previewDialog.open)
+        previewDialog.showModal();
+    try {
+        const params = new URLSearchParams({ source, session, location, quote });
+        const loaded = await api("/api/preview?" + params);
+        if (seq !== previewSeq)
+            return;
+        doc = loaded;
+        showSource = doc.kind === "markdown" && !!doc.focus;
+        renderPreview();
+    }
+    catch (err) {
+        if (seq === previewSeq)
+            previewBody.replaceChildren(el("p", { class: "panel-note error", role: "alert" }, errorMessage(err)));
+    }
+}
+function renderPreview() {
+    if (!doc)
+        return;
+    const d = doc;
+    const { host } = splitUrl(d.source);
+    $("preview-title").textContent = d.kind === "web" ? host : d.name;
+    const pages = d.kind === "pdf" ? d.blocks.length : 0;
+    $("preview-kind").textContent = KIND_LABEL[d.kind] + (pages ? ` · ${plural(pages, "page", "pages")}` : "");
+    const download = $("preview-download");
+    download.hidden = !d.download;
+    if (d.download) {
+        download.href = d.download;
+        download.download = d.name;
+    }
+    const original = $("preview-original");
+    const page = d.kind === "pdf" && d.focus ? d.blocks[d.focus.index].location.replace(/\D/g, "") : "";
+    original.hidden = !(d.kind === "web" || d.kind === "pdf");
+    original.href = d.kind === "web" ? d.source : d.source + (page ? "#page=" + page : "");
+    original.textContent = d.kind === "pdf" ? (page ? `Open page ${page} in PDF viewer` : "Open in PDF viewer") : "Open page";
+    previewMode.hidden = d.kind !== "markdown";
+    previewMode.textContent = showSource ? "Show formatted" : "Show source text";
+    const nav = d.kind === "table"
+        ? (d.sheets ?? []).map((s, i) => [`pv-sheet-${i}`, s.name || "Rows"])
+        : d.kind === "pdf" ? d.blocks.map((b, i) => [`pv-b${i}`, b.location]) : [];
+    previewNav.hidden = nav.length < 2;
+    previewNav.replaceChildren(...nav.map(([id, label]) => el("option", { value: id }, label)));
+    previewBody.style.setProperty("--pv-zoom", String(zoom));
+    gwSheetTool(d.source, d.kind === "table" && d.source.startsWith("/api/files/") && /\.(csv|xlsx|xls)$/i.test(d.name));
+    previewBody.replaceChildren(...previewContent(d));
+    applyFind(false);
+    const target = previewBody.querySelector(".cited");
+    if (target) {
+        const navId = target.closest("[data-nav]")?.id;
+        if (navId)
+            previewNav.value = navId;
+        requestAnimationFrame(() => target.scrollIntoView({ block: "center" }));
+    }
+}
+function previewContent(d) {
+    if (d.kind === "markdown" && !showSource && d.html !== undefined) {
+        const box = el("div", { class: "pv-md" });
+        box.innerHTML = d.html; // rendered on the server with raw HTML disabled
+        box.querySelectorAll("a").forEach((a) => { a.target = "_blank"; a.rel = "noopener noreferrer"; });
+        return [box];
+    }
+    if (d.kind === "table" && d.sheets) {
+        return d.sheets.map((sheet, si) => {
+            const [head, ...rows] = sheet.rows;
+            const cited = (n) => d.focus?.row === n && (d.focus.sheet ?? "") === sheet.name;
+            const row = (r, cell) => el("tr", { id: `pv-s${si}-r${r.n}`, class: cited(r.n) ? "cited" : "" }, el("th", { scope: "row", class: "pv-rownum" }, String(r.n)), ...r.cells.map((c) => el(cell, {}, c)));
+            return el("section", { class: "pv-sheet", id: `pv-sheet-${si}`, "data-nav": "" }, ...(sheet.name ? [el("h3", {}, sheet.name)] : []), el("div", { class: "pv-table-scroll", tabindex: "0", role: "region", "aria-label": `${sheet.name || "Table"}, scrolls sideways` }, el("table", { class: "pv-table" }, ...(head ? [el("thead", {}, row(head, "th"))] : []), el("tbody", {}, ...rows.map((r) => row(r, "td"))))), ...(sheet.truncated ? [el("p", { class: "panel-note" }, `Showing the first ${sheet.rows.length} rows. Download the file to see the rest.`)] : []));
+        });
+    }
+    return d.blocks.map((b, i) => {
+        const focus = d.focus?.index === i ? d.focus : null;
+        const text = el("p", { class: "pv-text" });
+        const chars = Array.from(b.text); // Python offsets count code points
+        let cursor = 0;
+        for (const [start, end] of focus?.spans ?? []) {
+            text.append(chars.slice(cursor, start).join(""), el("mark", { class: "pv-cite" }, chars.slice(start, end).join("")));
+            cursor = end;
+        }
+        text.append(chars.slice(cursor).join(""));
+        return el("section", { class: `pv-block${focus ? " cited" : ""}`, id: `pv-b${i}`, "data-nav": "" }, ...(b.location ? [el("h3", { class: "pv-loc" }, b.location)] : []), text);
+    });
+}
+/** Wrap matches of the find box in <mark>; `jump` scrolls to the first one. */
+function applyFind(jump = true) {
+    const query = previewFind.value.trim().toLocaleLowerCase();
+    matches = [];
+    matchAt = 0;
+    if (query) {
+        const walker = document.createTreeWalker(previewBody, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode())
+            nodes.push(walker.currentNode);
+        for (const node of nodes) {
+            const text = node.data, lower = text.toLocaleLowerCase();
+            if (!lower.includes(query) || matches.length >= 1000)
+                continue;
+            const frag = document.createDocumentFragment();
+            let at = 0, hit;
+            while ((hit = lower.indexOf(query, at)) >= 0 && matches.length < 1000) {
+                frag.append(text.slice(at, hit));
+                const mark = el("mark", { class: "pv-find" }, text.slice(hit, hit + query.length));
+                matches.push(mark);
+                frag.append(mark);
+                at = hit + query.length;
+            }
+            frag.append(text.slice(at));
+            node.replaceWith(frag);
+        }
+    }
+    previewCount.textContent = !query ? "" : matches.length ? `1 of ${matches.length}${matches.length >= 1000 ? "+" : ""}` : "No matches";
+    if (matches.length && jump)
+        showMatch(0);
+}
+function showMatch(i) {
+    if (!matches.length)
+        return;
+    matches[matchAt]?.classList.remove("current");
+    matchAt = (i + matches.length) % matches.length;
+    matches[matchAt].classList.add("current");
+    matches[matchAt].scrollIntoView({ block: "center" });
+    previewCount.textContent = `${matchAt + 1} of ${matches.length}`;
+}
+let findTimer = 0;
+previewFind.addEventListener("input", () => {
+    clearTimeout(findTimer);
+    findTimer = window.setTimeout(() => { if (doc) {
+        previewBody.replaceChildren(...previewContent(doc));
+        applyFind();
+    } }, 150);
+});
+previewFind.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+        e.preventDefault();
+        showMatch(matchAt + (e.shiftKey ? -1 : 1));
+    }
+});
+$("preview-next").addEventListener("click", () => showMatch(matchAt + 1));
+$("preview-prev").addEventListener("click", () => showMatch(matchAt - 1));
+previewNav.addEventListener("change", () => document.getElementById(previewNav.value)?.scrollIntoView({ block: "start" }));
+previewMode.addEventListener("click", () => { showSource = !showSource; renderPreview(); });
+function setZoom(next) {
+    zoom = Math.min(2, Math.max(0.7, Math.round(next * 10) / 10));
+    previewBody.style.setProperty("--pv-zoom", String(zoom));
+    $("zoom-level").textContent = Math.round(zoom * 100) + "%";
+}
+$("zoom-in").addEventListener("click", () => setZoom(zoom + 0.1));
+$("zoom-out").addEventListener("click", () => setZoom(zoom - 0.1));
+evidenceEl.addEventListener("click", (e) => {
+    const btn = e.target.closest("button.show-doc");
+    if (btn)
+        void openPreview(btn.dataset.source ?? "", btn.dataset.location ?? "", btn.dataset.quote ?? "");
+});
+let serverSettings = null;
+/** Answer settings the user chose in this browser; unset ones fall back to the server's settings. */
+function answerSettings() {
+    const prefs = gwPrefs();
+    return { ...(prefs.reranker !== "server" && { reranker: prefs.reranker }),
+        ...(prefs.cache !== "server" && { cache: prefs.cache === "on" }) };
+}
+async function showCacheStats() {
+    const out = $("cache-stats");
+    try {
+        const stats = await api("/api/cache");
+        // no lookups yet means the hit rate is unknown, not zero
+        const rate = stats.hit_rate === null ? "no repeats asked yet" : `${Math.round(stats.hit_rate * 100)}% of questions reused`;
+        out.textContent = `${plural(stats.entries, "answer saved", "answers saved")}, ${rate}.`;
+    }
+    catch {
+        out.textContent = "Saved answers are unavailable.";
+    }
+}
+const settingsDialog = $("settings");
+$("settings-btn").addEventListener("click", async () => {
+    const prefs = gwPrefs();
+    const defaults = serverSettings ?? { reranker: "fusion", cache: true };
+    const shown = { ...prefs,
+        reranker: prefs.reranker === "server" ? defaults.reranker : prefs.reranker,
+        cache: prefs.cache === "server" ? (defaults.cache ? "on" : "off") : prefs.cache };
+    settingsDialog.querySelectorAll("input[type=radio]").forEach((input) => {
+        input.checked = shown[input.name] === input.value;
+    });
+    settingsDialog.showModal();
+    await showCacheStats();
+});
+$("clear-cache").addEventListener("click", async () => {
+    try {
+        await api("/api/cache", { method: "DELETE" });
+    }
+    catch { /* the stats line reports it */ }
+    await showCacheStats();
+});
+void api("/api/settings").then((settings) => {
+    serverSettings = settings;
+    if (!settings.cross_encoder_cached) {
+        $("reranker-note").textContent += " The model is not downloaded yet: the first question with it downloads about 90 MB.";
+    }
+    const keyNote = $("key-note");
+    keyNote.hidden = settings.groq_key_configured;
 }).catch(() => { });
+settingsDialog.addEventListener("change", (e) => {
+    const input = e.target;
+    if (input.type === "radio")
+        gwSavePrefs({ ...gwPrefs(), [input.name]: input.value });
+});
+$("export-btn").onclick = () => exportDialog.showModal();
+function report(answer) {
+    const article = el("article", {}, el("h1", {}, answer.question), el("h2", {}, "Summary"), el("p", {}, answer.summary));
+    const warning = summaryWarning(answer.summary_unquoted_numbers);
+    if (warning)
+        article.append(el("p", {}, warning));
+    for (const finding of answer.findings) {
+        article.append(el("h2", {}, finding.status.toUpperCase() + " · " + finding.point));
+        for (const st of finding.statements) {
+            article.append(el("p", {}, `[${st.source}] ${st.location ? st.location + " · " : ""}${st.says}`), el("blockquote", {}, `${st.verified ? "Verified" : "Unverified"} · “${st.quote}”`));
+        }
+    }
+    article.append(el("h2", {}, "Sources"));
+    answer.sources.forEach((src, i) => article.append(el("p", {}, `[${i + 1}] ${isUpload(src) ? splitUrl(src).host : src}`)));
+    return article;
+}
+$("markdown").onclick = () => {
+    if (!result)
+        return;
+    const prefix = { H1: "# ", H2: "## ", BLOCKQUOTE: "> " };
+    const text = Array.from(report(result).children, n => (prefix[n.tagName] ?? "") + (n.textContent ?? "").replaceAll("<", "&lt;")).join("\n\n");
+    const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+    el("a", { href: url, download: `groundwork-${result.id}.md` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    exportDialog.close();
+};
+$("print").onclick = () => {
+    if (!result)
+        return;
+    $("print-report").replaceChildren(report(result));
+    exportDialog.close();
+    window.print();
+};

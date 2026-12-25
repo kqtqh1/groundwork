@@ -10,8 +10,10 @@
   <meta name="theme-color" content="#0b0c0e" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='6' fill='%230b0c0e'/%3E%3Cpath d='M4 6c3.5 0 5 4 5 4M4 14c3.5 0 5-4 5-4' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round'/%3E%3Ccircle cx='13' cy='10' r='2.6' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="preload" href="/static/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/styles.css?v=4">
-  <script src="/static/app.js?v=4" defer></script>
+  <link rel="stylesheet" href="/static/styles.css?v=13">
+  <script src="/static/prefs.js?v=10"></script>
+  <script src="/static/sheets.js?v=11" defer></script>
+  <script src="/static/app.js?v=13" defer></script>
 </head>
 <body data-view="home">
   <canvas id="field" class="field" aria-hidden="true"></canvas>
@@ -24,35 +26,135 @@
         Groundwork
       </a>
       <span id="nav-status" class="nav-status" aria-hidden="true"></span>
+      <button type="button" class="link-btn" id="sessions-btn">Sessions</button>
+      <button type="button" class="icon-btn" id="settings-btn" aria-label="Settings" title="Settings"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
       <a href="/evaluation" target="_blank" rel="noopener" class="eval-link" aria-label="Evaluation (opens in a new tab)">Evaluation ↗</a>
       <button type="button" id="new-btn" class="btn btn-glass btn-sm" hidden>New analysis</button>
     </nav>
   </header>
 
+  <input hidden id="file-input" type="file" accept=".pdf,.txt,.md,.docx,.xlsx,.xls,.csv" multiple>
+  <dialog id="library" class="wide" aria-labelledby="library-title">
+    <form method="dialog"><h2 id="library-title">Library</h2><button class="btn btn-glass btn-sm">Close</button></form>
+    <div class="tabs" role="tablist" aria-label="Library">
+      <button type="button" role="tab" id="tab-lib-sessions" aria-controls="lib-sessions" aria-selected="true">Sessions</button>
+      <button type="button" role="tab" id="tab-lib-files" aria-controls="lib-files" aria-selected="false" tabindex="-1">Files</button>
+    </div>
+    <section id="lib-sessions" role="tabpanel" aria-labelledby="tab-lib-sessions">
+      <div class="lib-tools">
+        <label class="visually-hidden" for="lib-search">Search sessions</label>
+        <input id="lib-search" type="search" placeholder="Search titles, questions and sources" autocomplete="off">
+        <label class="visually-hidden" for="lib-folder">Folder</label>
+        <select id="lib-folder"><option value="">All folders</option></select>
+        <label class="visually-hidden" for="lib-sort">Sort</label>
+        <select id="lib-sort">
+          <option value="updated:desc">Recently updated</option>
+          <option value="created:desc">Newest first</option>
+          <option value="created:asc">Oldest first</option>
+          <option value="title:asc">Title A–Z</option>
+        </select>
+      </div>
+      <p class="panel-note lib-note">Saved locally. <span id="compare-hint">Select two sessions to compare them.</span>
+        <button type="button" id="compare-btn" class="btn btn-glass btn-sm" hidden>Compare</button></p>
+      <div id="session-list" aria-live="polite"></div>
+    </section>
+    <section id="lib-files" role="tabpanel" aria-labelledby="tab-lib-files" hidden>
+      <p class="panel-note">Uploaded files stay here until you delete them. Files cited by saved research can’t be deleted until those sessions are.</p>
+      <div id="file-list" aria-live="polite"></div>
+    </section>
+  </dialog>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog"><h2 id="settings-title">Settings</h2><button class="btn btn-glass btn-sm">Done</button></form>
+    <p class="panel-note">Saved in this browser.</p>
+    <fieldset class="pref"><legend>Theme</legend>
+      <label><input type="radio" name="theme" value="system"> System</label>
+      <label><input type="radio" name="theme" value="light"> Light</label>
+      <label><input type="radio" name="theme" value="dark"> Dark</label>
+    </fieldset>
+    <fieldset class="pref"><legend>Text size</legend>
+      <label><input type="radio" name="text" value="standard"> Standard</label>
+      <label><input type="radio" name="text" value="large"> Large</label>
+      <label><input type="radio" name="text" value="larger"> Larger</label>
+    </fieldset>
+    <fieldset class="pref"><legend>Motion</legend>
+      <label><input type="radio" name="motion" value="system"> Follow system</label>
+      <label><input type="radio" name="motion" value="reduce"> Reduce motion</label>
+    </fieldset>
+    <h3 class="pref-heading">Answers</h3>
+    <fieldset class="pref" aria-describedby="reranker-note"><legend>Passage ranking</legend>
+      <label><input type="radio" name="reranker" value="fusion"> Fusion</label>
+      <label><input type="radio" name="reranker" value="cross-encoder"> Cross-encoder</label>
+    </fieldset>
+    <p id="reranker-note" class="pref-note">Fusion combines meaning and keyword matches and is the default. The cross-encoder orders English passages better but adds about a second per question and finds less Filipino evidence.</p>
+    <fieldset class="pref" aria-describedby="cache-note"><legend>Repeated questions</legend>
+      <label><input type="radio" name="cache" value="on"> Reuse recent answers</label>
+      <label><input type="radio" name="cache" value="off"> Always ask again</label>
+    </fieldset>
+    <p id="cache-note" class="pref-note">Reuses a verified answer to the same question about the same sources for an hour. Questions with different numbers, names or a negation are asked again.</p>
+    <p class="pref-note"><span id="cache-stats" aria-live="polite"></span>
+      <button type="button" id="clear-cache" class="link-btn">Clear saved answers</button></p>
+  </dialog>
+  <dialog id="preview" class="preview" aria-labelledby="preview-title">
+    <div class="preview-head">
+      <h2 id="preview-title">Document</h2>
+      <span id="preview-kind" class="preview-kind"></span>
+      <a id="preview-download" class="btn btn-glass btn-sm" download hidden>Download</a>
+      <a id="preview-original" class="btn btn-glass btn-sm" target="_blank" rel="noopener noreferrer" hidden>Open original</a>
+      <form method="dialog"><button class="btn btn-glass btn-sm">Close</button></form>
+    </div>
+    <div class="preview-tools">
+      <label class="visually-hidden" for="preview-nav">Go to</label>
+      <select id="preview-nav" hidden></select>
+      <label class="visually-hidden" for="preview-find">Find in document</label>
+      <input id="preview-find" type="search" placeholder="Find in document" autocomplete="off">
+      <span id="preview-count" class="preview-count" aria-live="polite"></span>
+      <button type="button" class="icon-btn" id="preview-prev" aria-label="Previous match">‹</button>
+      <button type="button" class="icon-btn" id="preview-next" aria-label="Next match">›</button>
+      <span class="zoom" role="group" aria-label="Zoom">
+        <button type="button" class="icon-btn" id="zoom-out" aria-label="Zoom out">−</button>
+        <output id="zoom-level">100%</output>
+        <button type="button" class="icon-btn" id="zoom-in" aria-label="Zoom in">+</button>
+      </span>
+      <button type="button" id="preview-mode" class="link-btn" hidden>Show source text</button>
+    </div>
+    <div id="sheet-tool" hidden></div>
+    <div id="preview-body" class="preview-body" tabindex="0"></div>
+  </dialog>
+  <dialog id="export" aria-labelledby="export-title">
+    <form method="dialog"><h2 id="export-title">Export answer</h2><button class="btn btn-glass btn-sm">Close</button></form>
+    <p class="panel-note">Includes the summary, findings, quotations and sources for this question.</p>
+    <button id="markdown" class="btn btn-primary">Download Markdown</button>
+    <button id="print" class="btn btn-glass">Print or save PDF</button>
+  </dialog>
+  <div id="drop-hint" hidden>Drop files to add sources</div>
+  <article id="print-report" hidden></article>
   <main id="main">
     <!-- Home: hero + composer. The composer's source list and question move into the workspace when analysis starts. -->
     <section id="home" class="home" aria-labelledby="hero-title">
       <div class="hero">
         <h1 id="hero-title">Find the <span class="hl">common&nbsp;ground</span>.</h1>
-        <p class="lede">Give Groundwork a few web pages and one question. It reads each page separately, lines up where they agree and where they don’t, and checks every quotation against the page it came from.</p>
+        <p class="lede">Compare web pages, documents and spreadsheets. See where sources agree, where they differ, and which passages support each claim.</p>
       </div>
 
       <form id="composer" class="composer glass" novalidate aria-label="New analysis">
         <fieldset class="field-group">
-          <legend>Sources <span id="source-count" class="count"></span></legend>
+          <legend>Sources <span id="source-count" class="count"></span>
+            <span class="file-hint">Drop PDF, TXT, MD, DOCX, XLSX, XLS or CSV</span>
+          </legend>
           <ul id="chips" class="chips" aria-label="Sources to analyze"></ul>
           <div class="url-row">
             <label for="url-input" class="visually-hidden">Page URL</label>
             <input id="url-input" type="url" inputmode="url" autocomplete="off" spellcheck="false"
               placeholder="Paste page URLs" aria-describedby="composer-status">
             <button type="button" id="add-btn" class="btn btn-glass">Add</button>
+            <button type="button" class="btn btn-glass upload">Upload files</button>
           </div>
         </fieldset>
 
         <div class="field-group">
           <label for="question" class="legend">Question</label>
           <textarea id="question" rows="2" maxlength="1000" spellcheck="true"
-            placeholder="What do these pages say about…"></textarea>
+            placeholder="What do these sources say about…"></textarea>
         </div>
 
         <div class="composer-foot">
@@ -60,11 +162,12 @@
           <button type="submit" id="analyze-btn" class="btn btn-primary">Analyze sources</button>
         </div>
         <p id="composer-status" class="status" role="status" aria-live="polite"></p>
+        <p id="key-note" class="panel-note" hidden>No Groq API key is set, so questions can't be answered yet. Add <code>GROQ_API_KEY</code> to <code>.env</code> and restart the server. The benchmark's retrieval scores work without it.</p>
       </form>
 
       <ol class="how" aria-label="How Groundwork works">
-        <li><span class="how-n">1</span><p><strong>Add pages.</strong> Two or more on the same topic, up to ten.</p></li>
-        <li><span class="how-n">2</span><p><strong>Ask one question.</strong> Each page is searched on its own, so none drowns out the rest.</p></li>
+        <li><span class="how-n">1</span><p><strong>Add sources.</strong> Mix up to ten web pages and files.</p></li>
+        <li><span class="how-n">2</span><p><strong>Ask one question.</strong> Each source is searched on its own, so none drowns out the rest.</p></li>
         <li><span class="how-n">3</span><p><strong>Read the comparison.</strong> Agreements, conflicts and single-source claims, each quote verified against its page.</p></li>
       </ol>
     </section>
@@ -92,7 +195,9 @@
             <input id="side-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Add a page URL">
             <button type="submit" class="icon-btn" aria-label="Add source"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
           </form>
+          <button type="button" class="link-btn upload">+ Upload files</button>
           <p id="sources-note" class="panel-note" role="status" aria-live="polite"></p>
+          <button type="button" id="cancel-sources" class="btn btn-glass btn-sm" hidden>Cancel</button>
         </div>
       </aside>
 
@@ -102,6 +207,11 @@
           <input id="ask-input" type="text" maxlength="1000" autocomplete="off" placeholder="Ask another question about these sources">
           <button type="submit" id="ask-btn" class="btn btn-primary btn-sm">Analyze sources</button>
         </form>
+        <div class="research-tools" id="research-tools" hidden>
+          <button class="link-btn" id="history-btn">History</button>
+          <label><input type="checkbox" id="context" checked> Use previous answer</label>
+          <button class="link-btn" id="export-btn">Export</button>
+        </div>
         <div class="answer-scroll">
           <div id="answer" class="sheet" tabindex="-1">
             <h2 id="answer-title" class="visually-hidden">Answer</h2>
@@ -125,7 +235,7 @@
     </section>
   </main>
 
-  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute;top:0;left:0">
     <filter id="lens" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
       <feTurbulence type="fractalNoise" baseFrequency="0.008 0.016" numOctaves="1" seed="7" result="noise"/>
       <feDisplacementMap in="SourceGraphic" in2="noise" scale="34" xChannelSelector="R" yChannelSelector="G"/>
@@ -138,6 +248,9 @@
     <symbol id="i-sidebar" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3" width="12" height="10" rx="2.5"/><path d="M6.5 3v10"/></g></symbol>
     <symbol id="i-sidebar-r" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3" width="12" height="10" rx="2.5"/><path d="M9.5 3v10"/></g></symbol>
     <symbol id="i-retry" viewBox="0 0 16 16"><path d="M12.5 8A4.5 4.5 0 1 1 11 4.6M12.5 2.5v2.8H9.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 16 16"><path d="M3 1.5h6L13 6v8.5H3z M9 2v4h4 M5.5 9h5 M5.5 11.5H9"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1" stroke-linecap="round"/></g></symbol>
+    <symbol id="i-grid" viewBox="0 0 16 16"><path d="M1.5 2.5h13v11h-13z M2 6h12 M2 10h12 M6 6v7 M10 6v7"/></symbol>
   </svg>
 </body>
 </html>

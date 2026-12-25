@@ -1,0 +1,18 @@
+services:
+  groundwork:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      GROUNDWORK_LOG_LEVEL: INFO
+    volumes:
+      - groundwork-data:/data
+      - groundwork-models:/models
+    restart: unless-stopped
+
+volumes:
+  groundwork-data:
+  groundwork-models:

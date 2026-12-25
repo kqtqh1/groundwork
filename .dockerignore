@@ -1,0 +1,24 @@
+# secrets
+.env
+.env.*
+secrets/
+
+# local data: the SQLite library, uploads and old vector stores live under resources/
+resources/
+
+# environments, caches and tool output
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+*.tsbuildinfo
+test-results/
+playwright-report/
+.impeccable/
+.git/
+.github/
+
+# tests and frontend sources (static/*.js is committed, so the image needs no Node build)
+tests/
+test_*.py
+static/src/

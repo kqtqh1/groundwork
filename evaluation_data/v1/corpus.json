@@ -1,0 +1,565 @@
+{
+ "version": "v1",
+ "documents": [
+  {
+   "id": "aster-policy",
+   "title": "Aster Outfitters customer policy",
+   "domain": "e-commerce",
+   "language": "en",
+   "passages": [
+    {
+     "id": "A1",
+     "text": "Request a refund within 30 days of delivery."
+    },
+    {
+     "id": "A2",
+     "text": "Standard shipping is free on all orders."
+    },
+    {
+     "id": "A3",
+     "text": "AX-19 applies only to travel bags."
+    },
+    {
+     "id": "A4",
+     "text": "A receipt is required for returns."
+    },
+    {
+     "id": "A5",
+     "text": "Our repair warranty lasts two years."
+    },
+    {
+     "id": "A6",
+     "text": "Sunday pickup is available until noon."
+    },
+    {
+     "id": "A7",
+     "text": "Banks post refunds within five business days."
+    },
+    {
+     "id": "A8",
+     "text": "Express shipping costs $12 per order."
+    },
+    {
+     "id": "A9",
+     "text": "AX-91 covers laptop bags. AX-90 covers boots."
+    },
+    {
+     "id": "A10",
+     "text": "Store credit has no expiration date. Check your account for the balance."
+    }
+   ]
+  },
+  {
+   "id": "birch-policy",
+   "title": "Birch Supply customer policy",
+   "domain": "e-commerce",
+   "language": "en",
+   "passages": [
+    {
+     "id": "B1",
+     "text": "We accept refund requests for 60 days after delivery."
+    },
+    {
+     "id": "B2",
+     "text": "We offer free standard shipping."
+    },
+    {
+     "id": "B3",
+     "text": "Bring your receipt to make a return."
+    },
+    {
+     "id": "B4",
+     "text": "Repairs carry a one year guarantee."
+    },
+    {
+     "id": "B5",
+     "text": "The pickup desk is closed on Sundays."
+    },
+    {
+     "id": "B6",
+     "text": "Allow five business days for refund processing by your bank."
+    },
+    {
+     "id": "B7",
+     "text": "Express shipping costs $8 per order."
+    },
+    {
+     "id": "B8",
+     "text": "The Sunday newsletter features travel tips and discount codes."
+    },
+    {
+     "id": "B9",
+     "text": "Gift cards cannot be exchanged for cash."
+    }
+   ]
+  },
+  {
+   "id": "aster-mirror",
+   "title": "Aster Outfitters policy as republished by a partner marketplace",
+   "domain": "e-commerce",
+   "language": "en",
+   "passages": [
+    {
+     "id": "M1",
+     "text": "Request a refund within 30 days of delivery."
+    },
+    {
+     "id": "M2",
+     "text": "Standard shipping is free on all orders."
+    },
+    {
+     "id": "M3",
+     "text": "Partner marketplace orders follow the seller's own return rules."
+    }
+   ]
+  },
+  {
+   "id": "nimbus-docs",
+   "title": "Nimbus DB documentation, version 4.2",
+   "domain": "technology",
+   "language": "en",
+   "passages": [
+    {
+     "id": "N1",
+     "text": "Nimbus DB listens on port 7400 by default."
+    },
+    {
+     "id": "N2",
+     "text": "Each server accepts up to 500 concurrent connections."
+    },
+    {
+     "id": "N3",
+     "text": "Snapshots are written every 15 minutes and kept for 7 days."
+    },
+    {
+     "id": "N4",
+     "text": "Set NIMBUS_TLS=on to require encrypted client connections."
+    },
+    {
+     "id": "N5",
+     "text": "The query planner caches prepared statements for 10 minutes."
+    },
+    {
+     "id": "N6",
+     "text": "Version 4.2 removed support for the legacy v1 wire protocol."
+    },
+    {
+     "id": "N7",
+     "text": "Logs rotate daily and are compressed after 3 days."
+    }
+   ]
+  },
+  {
+   "id": "nimbus-blog",
+   "title": "Nimbus DB release announcement, March 2026",
+   "domain": "technology",
+   "language": "en",
+   "passages": [
+    {
+     "id": "L1",
+     "text": "With this release, Nimbus DB now listens on port 7410 by default to avoid conflicts."
+    },
+    {
+     "id": "L2",
+     "text": "Connection limits rise to 800 per server."
+    },
+    {
+     "id": "L3",
+     "text": "Snapshots still run every 15 minutes."
+    },
+    {
+     "id": "L4",
+     "text": "Our team celebrated the launch with a hackathon in Lisbon."
+    },
+    {
+     "id": "L5",
+     "text": "The legacy v1 protocol will be removed in a later release."
+    }
+   ]
+  },
+  {
+   "id": "orchid-report",
+   "title": "Orchid Foods second-quarter 2026 report",
+   "domain": "business",
+   "language": "en",
+   "passages": [
+    {
+     "id": "O1",
+     "text": "Revenue for the second quarter was 48.2 million dollars, up 12 percent from the first quarter."
+    },
+    {
+     "id": "O2",
+     "text": "Operating expenses were 31.5 million dollars."
+    },
+    {
+     "id": "O3",
+     "text": "The company opened four new stores in Cebu and Davao."
+    },
+    {
+     "id": "O4",
+     "text": "Net profit for the quarter was 6.1 million dollars."
+    },
+    {
+     "id": "O5",
+     "text": "Headcount reached 1,240 employees at the end of June."
+    },
+    {
+     "id": "O6",
+     "text": "The board approved a dividend of 0.20 dollars per share."
+    }
+   ]
+  },
+  {
+   "id": "orchid-news",
+   "title": "Metro Business Daily article on Orchid Foods",
+   "domain": "business",
+   "language": "en",
+   "passages": [
+    {
+     "id": "W1",
+     "text": "Orchid Foods reported second-quarter revenue of 46.8 million dollars."
+    },
+    {
+     "id": "W2",
+     "text": "Analysts said the four new stores in Cebu and Davao drove growth."
+    },
+    {
+     "id": "W3",
+     "text": "The company employs about 1,200 people."
+    },
+    {
+     "id": "W4",
+     "text": "Orchid's chief executive declined to comment on rumors of a merger."
+    },
+    {
+     "id": "W5",
+     "text": "Rival grocer Palm Basket opened six stores in the same period."
+    }
+   ]
+  },
+  {
+   "id": "lakeview-handbook",
+   "title": "Lakeview College student handbook 2026",
+   "domain": "education",
+   "language": "en",
+   "passages": [
+    {
+     "id": "H1",
+     "text": "Students may withdraw from a course without penalty until the end of week 8."
+    },
+    {
+     "id": "H2",
+     "text": "A full-time load is at least 12 units per semester."
+    },
+    {
+     "id": "H3",
+     "text": "Library hours are 7:00 to 22:00 on weekdays."
+    },
+    {
+     "id": "H4",
+     "text": "Late enrollment closes on 20 January 2026."
+    },
+    {
+     "id": "H5",
+     "text": "Students need a 2.0 grade point average to remain in good standing."
+    },
+    {
+     "id": "H6",
+     "text": "Laboratory fees are charged per course, not per semester."
+    }
+   ]
+  },
+  {
+   "id": "lakeview-faq",
+   "title": "Lakeview College registrar FAQ",
+   "domain": "education",
+   "language": "en",
+   "passages": [
+    {
+     "id": "F1",
+     "text": "You can drop a class without a mark on your record until the end of week 6."
+    },
+    {
+     "id": "F2",
+     "text": "Full-time status starts at 12 units."
+    },
+    {
+     "id": "F3",
+     "text": "Late enrollment ends on 27 January 2026."
+    },
+    {
+     "id": "F4",
+     "text": "Parking permits are sold at the campus security office."
+    },
+    {
+     "id": "F5",
+     "text": "Transcripts are released within three working days of a request."
+    }
+   ]
+  },
+  {
+   "id": "sleep-study-a",
+   "title": "Summary of Hale et al. (2025), adult sleep cohort",
+   "domain": "science",
+   "language": "en",
+   "passages": [
+    {
+     "id": "S1",
+     "text": "Participants who slept fewer than six hours scored 14 percent lower on memory tests."
+    },
+    {
+     "id": "S2",
+     "text": "The study followed 2,300 adults for three years."
+    },
+    {
+     "id": "S3",
+     "text": "Caffeine after 3 p.m. delayed sleep onset by an average of 40 minutes."
+    },
+    {
+     "id": "S4",
+     "text": "Results did not differ by sex."
+    },
+    {
+     "id": "S5",
+     "text": "Funding came from the National Sleep Foundation of Avalon."
+    }
+   ]
+  },
+  {
+   "id": "sleep-study-b",
+   "title": "Summary of Ruiz and Okafor (2024), student sleep trial",
+   "domain": "science",
+   "language": "en",
+   "passages": [
+    {
+     "id": "R1",
+     "text": "Short sleepers showed a 9 percent drop in memory scores."
+    },
+    {
+     "id": "R2",
+     "text": "The trial enrolled 410 university students for eight weeks."
+    },
+    {
+     "id": "R3",
+     "text": "Afternoon caffeine delayed sleep onset by about 40 minutes."
+    },
+    {
+     "id": "R4",
+     "text": "Women showed larger memory declines than men."
+    },
+    {
+     "id": "R5",
+     "text": "Blue light exposure had no measurable effect in this sample."
+    }
+   ]
+  },
+  {
+   "id": "kettle-manual",
+   "title": "Thermo K2 kettle user manual",
+   "domain": "product documentation",
+   "language": "en",
+   "passages": [
+    {
+     "id": "K1",
+     "text": "Fill the kettle between the MIN line at 0.5 litres and the MAX line at 1.7 litres."
+    },
+    {
+     "id": "K2",
+     "text": "Descale the kettle every four weeks in hard-water areas."
+    },
+    {
+     "id": "K3",
+     "text": "The keep-warm function holds the water at 80 °C for up to 30 minutes."
+    },
+    {
+     "id": "K4",
+     "text": "Never immerse the base in water."
+    },
+    {
+     "id": "K5",
+     "text": "The kettle switches off automatically when the water boils or when it is lifted from the base."
+    },
+    {
+     "id": "K6",
+     "text": "Error code E3 means the kettle was switched on while empty."
+    }
+   ]
+  },
+  {
+   "id": "kettle-support",
+   "title": "Thermo support article for the K2 kettle",
+   "domain": "product documentation",
+   "language": "en",
+   "passages": [
+    {
+     "id": "T1",
+     "text": "Hold-warm keeps water hot for up to 60 minutes."
+    },
+    {
+     "id": "T2",
+     "text": "If the display shows E3, the kettle is dry. Add water and restart."
+    },
+    {
+     "id": "T3",
+     "text": "We recommend descaling once a month."
+    },
+    {
+     "id": "T4",
+     "text": "Replacement lids are available in the online shop."
+    }
+   ]
+  },
+  {
+   "id": "paper-hybrid",
+   "title": "Lin and Mendoza (2025), Hybrid retrieval for small corpora",
+   "domain": "research papers",
+   "language": "en",
+   "passages": [
+    {
+     "id": "P1",
+     "text": "Combining BM25 with dense retrieval improved recall at 10 by 7 points over dense retrieval alone."
+    },
+    {
+     "id": "P2",
+     "text": "Experiments used 12 question sets in English and Filipino."
+    },
+    {
+     "id": "P3",
+     "text": "Reciprocal rank fusion with k equal to 60 outperformed score averaging."
+    },
+    {
+     "id": "P4",
+     "text": "Cross-encoder reranking added 180 milliseconds of latency per query on a CPU."
+    }
+   ]
+  },
+  {
+   "id": "paper-dense",
+   "title": "Ortiz (2024), Dense retrieval is enough",
+   "domain": "research papers",
+   "language": "en",
+   "passages": [
+    {
+     "id": "D1",
+     "text": "Dense retrieval alone matched hybrid retrieval within one point of recall at 10."
+    },
+    {
+     "id": "D2",
+     "text": "The evaluation covered 4 English-only datasets."
+    },
+    {
+     "id": "D3",
+     "text": "The authors did not test rank fusion methods."
+    }
+   ]
+  },
+  {
+   "id": "leave-2025",
+   "title": "Kestrel Labs leave policy, effective 1 January 2025",
+   "domain": "company policies",
+   "language": "en",
+   "passages": [
+    {
+     "id": "E1",
+     "text": "Employees receive 15 days of paid vacation leave per year."
+    },
+    {
+     "id": "E2",
+     "text": "Unused vacation leave up to 5 days carries over to the next year."
+    },
+    {
+     "id": "E3",
+     "text": "Parental leave is 60 calendar days at full pay."
+    },
+    {
+     "id": "E4",
+     "text": "Requests must be filed at least 10 working days in advance."
+    }
+   ]
+  },
+  {
+   "id": "leave-2026",
+   "title": "Kestrel Labs leave policy, effective 1 March 2026",
+   "domain": "company policies",
+   "language": "en",
+   "passages": [
+    {
+     "id": "G1",
+     "text": "Employees receive 18 days of paid vacation leave per year."
+    },
+    {
+     "id": "G2",
+     "text": "Unused vacation leave up to 5 days carries over to the next year."
+    },
+    {
+     "id": "G3",
+     "text": "Parental leave is 105 calendar days at full pay."
+    },
+    {
+     "id": "G4",
+     "text": "Requests must be filed at least 10 working days in advance."
+    },
+    {
+     "id": "G5",
+     "text": "This policy replaces the version effective 1 January 2025."
+    }
+   ]
+  },
+  {
+   "id": "tindahan-dalisay",
+   "title": "Patakaran ng Tindahang Dalisay",
+   "domain": "e-commerce",
+   "language": "fil",
+   "passages": [
+    {
+     "id": "TD1",
+     "text": "Maaaring humingi ng refund sa loob ng 14 na araw mula sa paghahatid."
+    },
+    {
+     "id": "TD2",
+     "text": "Libre ang karaniwang pagpapadala para sa order na higit sa 1,000 piso."
+    },
+    {
+     "id": "TD3",
+     "text": "Kailangan ang resibo para sa lahat ng pagbabalik."
+    },
+    {
+     "id": "TD4",
+     "text": "Sarado ang tindahan tuwing Linggo."
+    },
+    {
+     "id": "TD5",
+     "text": "Ang express na pagpapadala ay nagkakahalaga ng 150 piso."
+    }
+   ]
+  },
+  {
+   "id": "mabuhay-mart",
+   "title": "Mabuhay Mart customer policy",
+   "domain": "e-commerce",
+   "language": "en",
+   "passages": [
+    {
+     "id": "MB1",
+     "text": "Refund requests are accepted within 14 days of delivery."
+    },
+    {
+     "id": "MB2",
+     "text": "Standard delivery is free for orders above 1,500 pesos."
+    },
+    {
+     "id": "MB3",
+     "text": "A receipt is required for every return."
+    },
+    {
+     "id": "MB4",
+     "text": "Our branches are open every Sunday from 10:00 to 18:00."
+    },
+    {
+     "id": "MB5",
+     "text": "Express delivery costs 150 pesos."
+    }
+   ]
+  }
+ ]
+}

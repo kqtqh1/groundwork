@@ -1,0 +1,1305 @@
+{
+ "version": "v1",
+ "cases": [
+  {
+   "id": "ec-01",
+   "category": "e-commerce",
+   "scenario": "conflicting-claims",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "How long is the refund window?",
+   "sources": [
+    "aster-policy",
+    "birch-policy"
+   ],
+   "expected_evidence": [
+    "A1",
+    "B1"
+   ],
+   "expected_answer": "Aster allows 30 days after delivery; Birch allows 60 days.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ec-02",
+   "category": "e-commerce",
+   "scenario": "semantic",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "What does standard shipping cost?",
+   "sources": [
+    "aster-policy",
+    "birch-policy"
+   ],
+   "expected_evidence": [
+    "A2",
+    "B2"
+   ],
+   "expected_answer": "Both stores ship standard orders free.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ec-03",
+   "category": "e-commerce",
+   "scenario": "exact-keyword",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "Which items does code AX-19 cover?",
+   "sources": [
+    "aster-policy",
+    "birch-policy"
+   ],
+   "expected_evidence": [
+    "A3"
+   ],
+   "expected_answer": "AX-19 covers only travel bags (Aster).",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ec-04",
+   "category": "e-commerce",
+   "scenario": "semantic",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "How do I prove I bought the product?",
+   "sources": [
+    "aster-policy",
+    "birch-policy"
+   ],
+   "expected_evidence": [
+    "A4",
+    "B3"
+   ],
+   "expected_answer": "Both require a receipt for returns.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ec-05",
+   "category": "e-commerce",
+   "scenario": "numerical-discrepancy",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "How many years of coverage do repairs have?",
+   "sources": [
+    "aster-policy",
+    "birch-policy"
+   ],
+   "expected_evidence": [
+    "A5",
+    "B4"
+   ],
+   "expected_answer": "Aster: two years; Birch: one year.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ec-06",
+   "category": "e-commerce",
+   "scenario": "distracting-passages",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "Can I collect my order on Sunday?",
+   "sources": [
+    "aster-policy",
+    "birch-policy"
+   ],
+   "expected_evidence": [
+    "A6",
+    "B5"
+   ],
+   "expected_answer": "Aster offers Sunday pickup until noon; Birch's pickup desk is closed on Sundays.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ec-07",
+   "category": "e-commerce",
+   "scenario": "semantic",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "When will my money appear in my account?",
+   "sources": [
+    "aster-policy",
+    "birch-policy"
+   ],
+   "expected_evidence": [
+    "A7",
+    "B6"
+   ],
+   "expected_answer": "Both say banks take about five business days.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ec-08",
+   "category": "e-commerce",
+   "scenario": "numerical-discrepancy",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "How much does express shipping cost?",
+   "sources": [
+    "aster-policy",
+    "birch-policy"
+   ],
+   "expected_evidence": [
+    "A8",
+    "B7"
+   ],
+   "expected_answer": "Aster charges $12 per order; Birch charges $8.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ec-09",
+   "category": "e-commerce",
+   "scenario": "semantic",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "Do store credits ever expire?",
+   "sources": [
+    "aster-policy",
+    "birch-policy"
+   ],
+   "expected_evidence": [
+    "A10"
+   ],
+   "expected_answer": "Aster store credit has no expiration date.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ec-10",
+   "category": "e-commerce",
+   "scenario": "exact-keyword",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "Can gift cards be exchanged for cash?",
+   "sources": [
+    "aster-policy",
+    "birch-policy"
+   ],
+   "expected_evidence": [
+    "B9"
+   ],
+   "expected_answer": "Birch: gift cards cannot be exchanged for cash.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ec-11",
+   "category": "e-commerce",
+   "scenario": "unanswerable",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "Do these stores offer price matching?",
+   "sources": [
+    "aster-policy",
+    "birch-policy"
+   ],
+   "expected_evidence": [],
+   "expected_answer": "Neither source mentions price matching.",
+   "expected_classification": "none",
+   "answerable": false,
+   "split": "dev"
+  },
+  {
+   "id": "ec-12",
+   "category": "e-commerce",
+   "scenario": "duplicate-documents",
+   "difficulty": "hard",
+   "language": "en",
+   "question": "How long is the refund window?",
+   "sources": [
+    "aster-policy",
+    "aster-mirror"
+   ],
+   "expected_evidence": [
+    "A1",
+    "M1"
+   ],
+   "expected_answer": "30 days after delivery, but the second source republishes the first, so it is not independent support.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ec-13",
+   "category": "e-commerce",
+   "scenario": "multi-hop",
+   "difficulty": "hard",
+   "language": "en",
+   "question": "If I pay for express shipping at Birch, what does it cost and how long do I have to ask for a refund?",
+   "sources": [
+    "aster-policy",
+    "birch-policy"
+   ],
+   "expected_evidence": [
+    "B7",
+    "B1"
+   ],
+   "expected_answer": "Birch express shipping costs $8 and refunds can be requested for 60 days after delivery.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ec-14",
+   "category": "e-commerce",
+   "scenario": "ambiguous",
+   "difficulty": "hard",
+   "language": "en",
+   "question": "How long do I have?",
+   "sources": [
+    "aster-policy",
+    "birch-policy"
+   ],
+   "expected_evidence": [
+    "A1",
+    "B1"
+   ],
+   "expected_answer": "Ambiguous; for refunds, Aster allows 30 days and Birch 60 days.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "te-01",
+   "category": "technology",
+   "scenario": "date-comparison",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "What port does Nimbus DB use by default?",
+   "sources": [
+    "nimbus-docs",
+    "nimbus-blog"
+   ],
+   "expected_evidence": [
+    "N1",
+    "L1"
+   ],
+   "expected_answer": "The 4.2 docs say 7400; the March 2026 release blog says the new default is 7410.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "te-02",
+   "category": "technology",
+   "scenario": "numerical-discrepancy",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "How many concurrent connections does a Nimbus DB server accept?",
+   "sources": [
+    "nimbus-docs",
+    "nimbus-blog"
+   ],
+   "expected_evidence": [
+    "N2",
+    "L2"
+   ],
+   "expected_answer": "Docs: 500; release blog: 800.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "te-03",
+   "category": "technology",
+   "scenario": "semantic",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "How often are snapshots taken?",
+   "sources": [
+    "nimbus-docs",
+    "nimbus-blog"
+   ],
+   "expected_evidence": [
+    "N3",
+    "L3"
+   ],
+   "expected_answer": "Every 15 minutes.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "te-04",
+   "category": "technology",
+   "scenario": "exact-keyword",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "What does NIMBUS_TLS do?",
+   "sources": [
+    "nimbus-docs",
+    "nimbus-blog"
+   ],
+   "expected_evidence": [
+    "N4"
+   ],
+   "expected_answer": "Setting NIMBUS_TLS=on requires encrypted client connections.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "te-05",
+   "category": "technology",
+   "scenario": "date-comparison",
+   "difficulty": "hard",
+   "language": "en",
+   "question": "Is the legacy v1 wire protocol still supported?",
+   "sources": [
+    "nimbus-docs",
+    "nimbus-blog"
+   ],
+   "expected_evidence": [
+    "N6",
+    "L5"
+   ],
+   "expected_answer": "The docs say version 4.2 removed it; the blog says it will be removed later.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "te-06",
+   "category": "technology",
+   "scenario": "semantic",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "How long are prepared statements kept in the cache?",
+   "sources": [
+    "nimbus-docs",
+    "nimbus-blog"
+   ],
+   "expected_evidence": [
+    "N5"
+   ],
+   "expected_answer": "10 minutes.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "te-07",
+   "category": "technology",
+   "scenario": "unanswerable",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "Can Nimbus DB shard data across regions?",
+   "sources": [
+    "nimbus-docs",
+    "nimbus-blog"
+   ],
+   "expected_evidence": [],
+   "expected_answer": "Neither source mentions sharding.",
+   "expected_classification": "none",
+   "answerable": false,
+   "split": "dev"
+  },
+  {
+   "id": "te-08",
+   "category": "technology",
+   "scenario": "distracting-passages",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "Where did the team celebrate the launch?",
+   "sources": [
+    "nimbus-docs",
+    "nimbus-blog"
+   ],
+   "expected_evidence": [
+    "L4"
+   ],
+   "expected_answer": "With a hackathon in Lisbon.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "bu-01",
+   "category": "business",
+   "scenario": "numerical-discrepancy",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "What was Orchid Foods' revenue in the second quarter?",
+   "sources": [
+    "orchid-report",
+    "orchid-news"
+   ],
+   "expected_evidence": [
+    "O1",
+    "W1"
+   ],
+   "expected_answer": "The report says 48.2 million dollars; the article says 46.8 million.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "bu-02",
+   "category": "business",
+   "scenario": "semantic",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "Where did Orchid Foods open new stores?",
+   "sources": [
+    "orchid-report",
+    "orchid-news"
+   ],
+   "expected_evidence": [
+    "O3",
+    "W2"
+   ],
+   "expected_answer": "Four new stores in Cebu and Davao.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "bu-03",
+   "category": "business",
+   "scenario": "numerical-discrepancy",
+   "difficulty": "hard",
+   "language": "en",
+   "question": "How many people work at Orchid Foods?",
+   "sources": [
+    "orchid-report",
+    "orchid-news"
+   ],
+   "expected_evidence": [
+    "O5",
+    "W3"
+   ],
+   "expected_answer": "1,240 at the end of June; the article's 'about 1,200' is a compatible approximation, not a contradiction.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "bu-04",
+   "category": "business",
+   "scenario": "multi-hop",
+   "difficulty": "hard",
+   "language": "en",
+   "question": "What was Orchid Foods' revenue in the first quarter?",
+   "sources": [
+    "orchid-report",
+    "orchid-news"
+   ],
+   "expected_evidence": [
+    "O1"
+   ],
+   "expected_answer": "About 43.0 million dollars, derived from 48.2 million being up 12 percent; the sources do not state it directly.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "bu-05",
+   "category": "business",
+   "scenario": "exact-keyword",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "What dividend did the board approve?",
+   "sources": [
+    "orchid-report",
+    "orchid-news"
+   ],
+   "expected_evidence": [
+    "O6"
+   ],
+   "expected_answer": "0.20 dollars per share.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "bu-06",
+   "category": "business",
+   "scenario": "unanswerable",
+   "difficulty": "hard",
+   "language": "en",
+   "question": "Is Orchid Foods planning a merger?",
+   "sources": [
+    "orchid-report",
+    "orchid-news"
+   ],
+   "expected_evidence": [
+    "W4"
+   ],
+   "expected_answer": "Insufficient evidence: the chief executive declined to comment on merger rumors.",
+   "expected_classification": "none",
+   "answerable": false,
+   "split": "dev"
+  },
+  {
+   "id": "bu-07",
+   "category": "business",
+   "scenario": "distracting-passages",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "How many stores did Palm Basket open?",
+   "sources": [
+    "orchid-report",
+    "orchid-news"
+   ],
+   "expected_evidence": [
+    "W5"
+   ],
+   "expected_answer": "Six stores.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "bu-08",
+   "category": "business",
+   "scenario": "semantic",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "What were Orchid Foods' operating costs?",
+   "sources": [
+    "orchid-report",
+    "orchid-news"
+   ],
+   "expected_evidence": [
+    "O2"
+   ],
+   "expected_answer": "31.5 million dollars.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ed-01",
+   "category": "education",
+   "scenario": "conflicting-claims",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "Until when can a student drop a course without penalty?",
+   "sources": [
+    "lakeview-handbook",
+    "lakeview-faq"
+   ],
+   "expected_evidence": [
+    "H1",
+    "F1"
+   ],
+   "expected_answer": "The handbook says the end of week 8; the FAQ says the end of week 6.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ed-02",
+   "category": "education",
+   "scenario": "semantic",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "How many units count as full time?",
+   "sources": [
+    "lakeview-handbook",
+    "lakeview-faq"
+   ],
+   "expected_evidence": [
+    "H2",
+    "F2"
+   ],
+   "expected_answer": "At least 12 units.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ed-03",
+   "category": "education",
+   "scenario": "date-comparison",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "When does late enrollment close?",
+   "sources": [
+    "lakeview-handbook",
+    "lakeview-faq"
+   ],
+   "expected_evidence": [
+    "H4",
+    "F3"
+   ],
+   "expected_answer": "Handbook: 20 January 2026; FAQ: 27 January 2026.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ed-04",
+   "category": "education",
+   "scenario": "semantic",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "When is the library open on weekdays?",
+   "sources": [
+    "lakeview-handbook",
+    "lakeview-faq"
+   ],
+   "expected_evidence": [
+    "H3"
+   ],
+   "expected_answer": "7:00 to 22:00.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ed-05",
+   "category": "education",
+   "scenario": "exact-keyword",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "What grade point average keeps a student in good standing?",
+   "sources": [
+    "lakeview-handbook",
+    "lakeview-faq"
+   ],
+   "expected_evidence": [
+    "H5"
+   ],
+   "expected_answer": "2.0.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "ed-06",
+   "category": "education",
+   "scenario": "unanswerable",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "How much is tuition per unit?",
+   "sources": [
+    "lakeview-handbook",
+    "lakeview-faq"
+   ],
+   "expected_evidence": [],
+   "expected_answer": "Neither source states tuition.",
+   "expected_classification": "none",
+   "answerable": false,
+   "split": "dev"
+  },
+  {
+   "id": "ed-07",
+   "category": "education",
+   "scenario": "semantic",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "How quickly are transcripts released?",
+   "sources": [
+    "lakeview-handbook",
+    "lakeview-faq"
+   ],
+   "expected_evidence": [
+    "F5"
+   ],
+   "expected_answer": "Within three working days of a request.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "sc-01",
+   "category": "science",
+   "scenario": "numerical-discrepancy",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "How much does short sleep lower memory scores?",
+   "sources": [
+    "sleep-study-a",
+    "sleep-study-b"
+   ],
+   "expected_evidence": [
+    "S1",
+    "R1"
+   ],
+   "expected_answer": "Hale et al.: 14 percent; Ruiz and Okafor: 9 percent.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "sc-02",
+   "category": "science",
+   "scenario": "semantic",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "Does drinking coffee in the afternoon delay falling asleep?",
+   "sources": [
+    "sleep-study-a",
+    "sleep-study-b"
+   ],
+   "expected_evidence": [
+    "S3",
+    "R3"
+   ],
+   "expected_answer": "Both report about a 40 minute delay.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "sc-03",
+   "category": "science",
+   "scenario": "conflicting-claims",
+   "difficulty": "hard",
+   "language": "en",
+   "question": "Do memory effects of short sleep differ between men and women?",
+   "sources": [
+    "sleep-study-a",
+    "sleep-study-b"
+   ],
+   "expected_evidence": [
+    "S4",
+    "R4"
+   ],
+   "expected_answer": "Hale et al. found no difference by sex; Ruiz and Okafor found larger declines in women.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "sc-04",
+   "category": "science",
+   "scenario": "semantic",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "Did screen light affect sleep?",
+   "sources": [
+    "sleep-study-a",
+    "sleep-study-b"
+   ],
+   "expected_evidence": [
+    "R5"
+   ],
+   "expected_answer": "Ruiz and Okafor found no measurable effect of blue light.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "sc-05",
+   "category": "science",
+   "scenario": "exact-keyword",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "Who funded the Hale study?",
+   "sources": [
+    "sleep-study-a",
+    "sleep-study-b"
+   ],
+   "expected_evidence": [
+    "S5"
+   ],
+   "expected_answer": "The National Sleep Foundation of Avalon.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "sc-06",
+   "category": "science",
+   "scenario": "unanswerable",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "Does melatonin improve memory?",
+   "sources": [
+    "sleep-study-a",
+    "sleep-study-b"
+   ],
+   "expected_evidence": [],
+   "expected_answer": "Neither source studies melatonin.",
+   "expected_classification": "none",
+   "answerable": false,
+   "split": "dev"
+  },
+  {
+   "id": "pd-01",
+   "category": "product documentation",
+   "scenario": "numerical-discrepancy",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "How long does the keep-warm function last?",
+   "sources": [
+    "kettle-manual",
+    "kettle-support"
+   ],
+   "expected_evidence": [
+    "K3",
+    "T1"
+   ],
+   "expected_answer": "Manual: up to 30 minutes; support article: up to 60 minutes.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "pd-02",
+   "category": "product documentation",
+   "scenario": "exact-keyword",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "What does error E3 mean?",
+   "sources": [
+    "kettle-manual",
+    "kettle-support"
+   ],
+   "expected_evidence": [
+    "K6",
+    "T2"
+   ],
+   "expected_answer": "The kettle was switched on while empty.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "pd-03",
+   "category": "product documentation",
+   "scenario": "semantic",
+   "difficulty": "hard",
+   "language": "en",
+   "question": "How often should I descale the kettle?",
+   "sources": [
+    "kettle-manual",
+    "kettle-support"
+   ],
+   "expected_evidence": [
+    "K2",
+    "T3"
+   ],
+   "expected_answer": "About monthly: every four weeks in hard-water areas.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "pd-04",
+   "category": "product documentation",
+   "scenario": "semantic",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "What is the maximum amount of water I can put in?",
+   "sources": [
+    "kettle-manual",
+    "kettle-support"
+   ],
+   "expected_evidence": [
+    "K1"
+   ],
+   "expected_answer": "1.7 litres.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "pd-05",
+   "category": "product documentation",
+   "scenario": "semantic",
+   "difficulty": "hard",
+   "language": "en",
+   "question": "Can I wash the base in the sink?",
+   "sources": [
+    "kettle-manual",
+    "kettle-support"
+   ],
+   "expected_evidence": [
+    "K4"
+   ],
+   "expected_answer": "No, never immerse the base in water.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "pd-06",
+   "category": "product documentation",
+   "scenario": "unanswerable",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "How long is the kettle's warranty?",
+   "sources": [
+    "kettle-manual",
+    "kettle-support"
+   ],
+   "expected_evidence": [],
+   "expected_answer": "Neither source states a warranty.",
+   "expected_classification": "none",
+   "answerable": false,
+   "split": "test"
+  },
+  {
+   "id": "rp-01",
+   "category": "research papers",
+   "scenario": "conflicting-claims",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "Does hybrid retrieval beat dense retrieval?",
+   "sources": [
+    "paper-hybrid",
+    "paper-dense"
+   ],
+   "expected_evidence": [
+    "P1",
+    "D1"
+   ],
+   "expected_answer": "Lin and Mendoza report a 7 point recall gain; Ortiz found dense within one point of hybrid.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "rp-02",
+   "category": "research papers",
+   "scenario": "semantic",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "Which paper evaluated questions in Filipino?",
+   "sources": [
+    "paper-hybrid",
+    "paper-dense"
+   ],
+   "expected_evidence": [
+    "P2"
+   ],
+   "expected_answer": "Lin and Mendoza (2025).",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "rp-03",
+   "category": "research papers",
+   "scenario": "exact-keyword",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "What value of k did reciprocal rank fusion use?",
+   "sources": [
+    "paper-hybrid",
+    "paper-dense"
+   ],
+   "expected_evidence": [
+    "P3"
+   ],
+   "expected_answer": "k equal to 60.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "rp-04",
+   "category": "research papers",
+   "scenario": "numerical-discrepancy",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "How much latency does cross-encoder reranking add?",
+   "sources": [
+    "paper-hybrid",
+    "paper-dense"
+   ],
+   "expected_evidence": [
+    "P4"
+   ],
+   "expected_answer": "180 milliseconds per query on a CPU.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "cp-01",
+   "category": "company policies",
+   "scenario": "date-comparison",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "How many vacation days do Kestrel Labs employees get?",
+   "sources": [
+    "leave-2025",
+    "leave-2026"
+   ],
+   "expected_evidence": [
+    "E1",
+    "G1"
+   ],
+   "expected_answer": "18 days under the policy effective 1 March 2026, which replaced the 2025 policy's 15 days.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "cp-02",
+   "category": "company policies",
+   "scenario": "semantic",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "Can unused vacation leave be carried over?",
+   "sources": [
+    "leave-2025",
+    "leave-2026"
+   ],
+   "expected_evidence": [
+    "E2",
+    "G2"
+   ],
+   "expected_answer": "Up to 5 days carry over.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "cp-03",
+   "category": "company policies",
+   "scenario": "numerical-discrepancy",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "How long is parental leave?",
+   "sources": [
+    "leave-2025",
+    "leave-2026"
+   ],
+   "expected_evidence": [
+    "E3",
+    "G3"
+   ],
+   "expected_answer": "60 calendar days in 2025; 105 calendar days from March 2026.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "cp-04",
+   "category": "company policies",
+   "scenario": "date-comparison",
+   "difficulty": "medium",
+   "language": "en",
+   "question": "Which leave policy is currently in effect?",
+   "sources": [
+    "leave-2025",
+    "leave-2026"
+   ],
+   "expected_evidence": [
+    "G5"
+   ],
+   "expected_answer": "The policy effective 1 March 2026.",
+   "expected_classification": "single",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "cp-05",
+   "category": "company policies",
+   "scenario": "semantic",
+   "difficulty": "easy",
+   "language": "en",
+   "question": "How far ahead must leave be requested?",
+   "sources": [
+    "leave-2025",
+    "leave-2026"
+   ],
+   "expected_evidence": [
+    "E4",
+    "G4"
+   ],
+   "expected_answer": "At least 10 working days.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "fi-01",
+   "category": "e-commerce",
+   "scenario": "multilingual",
+   "difficulty": "medium",
+   "language": "fil",
+   "question": "Gaano katagal ang palugit para humingi ng refund?",
+   "sources": [
+    "tindahan-dalisay",
+    "mabuhay-mart"
+   ],
+   "expected_evidence": [
+    "TD1",
+    "MB1"
+   ],
+   "expected_answer": "14 na araw mula sa paghahatid sa parehong tindahan.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "fi-02",
+   "category": "e-commerce",
+   "scenario": "multilingual",
+   "difficulty": "medium",
+   "language": "fil",
+   "question": "Magkano ang express na pagpapadala?",
+   "sources": [
+    "tindahan-dalisay",
+    "mabuhay-mart"
+   ],
+   "expected_evidence": [
+    "TD5",
+    "MB5"
+   ],
+   "expected_answer": "150 piso sa parehong tindahan.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "fi-03",
+   "category": "e-commerce",
+   "scenario": "multilingual",
+   "difficulty": "hard",
+   "language": "en",
+   "question": "Is the store open on Sundays?",
+   "sources": [
+    "tindahan-dalisay",
+    "mabuhay-mart"
+   ],
+   "expected_evidence": [
+    "TD4",
+    "MB4"
+   ],
+   "expected_answer": "Dalisay is closed on Sundays; Mabuhay Mart is open 10:00 to 18:00.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "fi-04",
+   "category": "e-commerce",
+   "scenario": "multilingual",
+   "difficulty": "medium",
+   "language": "fil",
+   "question": "Kailangan ba ng resibo kapag magbabalik ng produkto?",
+   "sources": [
+    "tindahan-dalisay",
+    "mabuhay-mart"
+   ],
+   "expected_evidence": [
+    "TD3",
+    "MB3"
+   ],
+   "expected_answer": "Oo, kailangan ang resibo sa parehong tindahan.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "fi-05",
+   "category": "e-commerce",
+   "scenario": "numerical-discrepancy",
+   "difficulty": "hard",
+   "language": "fil",
+   "question": "Magkano ang pinakamababang order para sa libreng pagpapadala?",
+   "sources": [
+    "tindahan-dalisay",
+    "mabuhay-mart"
+   ],
+   "expected_evidence": [
+    "TD2",
+    "MB2"
+   ],
+   "expected_answer": "Dalisay: higit sa 1,000 piso; Mabuhay Mart: higit sa 1,500 piso.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "fi-06",
+   "category": "e-commerce",
+   "scenario": "unanswerable",
+   "difficulty": "medium",
+   "language": "fil",
+   "question": "May loyalty points ba ang tindahan?",
+   "sources": [
+    "tindahan-dalisay",
+    "mabuhay-mart"
+   ],
+   "expected_evidence": [],
+   "expected_answer": "Walang binabanggit ang mga pinagmulan tungkol sa loyalty points.",
+   "expected_classification": "none",
+   "answerable": false,
+   "split": "test"
+  },
+  {
+   "id": "fi-07",
+   "category": "e-commerce",
+   "scenario": "multilingual",
+   "difficulty": "hard",
+   "language": "fil",
+   "question": "Pwede bang mag-refund kahit lampas na sa 14 days?",
+   "sources": [
+    "tindahan-dalisay",
+    "mabuhay-mart"
+   ],
+   "expected_evidence": [
+    "TD1",
+    "MB1"
+   ],
+   "expected_answer": "Hindi; parehong 14 na araw lamang ang palugit.",
+   "expected_classification": "agreed",
+   "answerable": true,
+   "split": "test"
+  },
+  {
+   "id": "fi-08",
+   "category": "company policies",
+   "scenario": "multilingual",
+   "difficulty": "hard",
+   "language": "fil",
+   "question": "Ilang araw ang bayad na bakasyon ng empleyado ayon sa bagong patakaran?",
+   "sources": [
+    "leave-2025",
+    "leave-2026"
+   ],
+   "expected_evidence": [
+    "G1",
+    "E1"
+   ],
+   "expected_answer": "18 araw ayon sa patakarang epektibo noong 1 Marso 2026 (dati 15).",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  },
+  {
+   "id": "fi-09",
+   "category": "business",
+   "scenario": "multilingual",
+   "difficulty": "hard",
+   "language": "fil",
+   "question": "Magkano ang kita ng Orchid Foods sa ikalawang quarter?",
+   "sources": [
+    "orchid-report",
+    "orchid-news"
+   ],
+   "expected_evidence": [
+    "O1",
+    "W1"
+   ],
+   "expected_answer": "48.2 milyong dolyar ayon sa ulat; 46.8 milyon ayon sa artikulo.",
+   "expected_classification": "conflict",
+   "answerable": true,
+   "split": "dev"
+  }
+ ]
+}

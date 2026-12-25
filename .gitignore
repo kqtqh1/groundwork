@@ -13,3 +13,7 @@ node_modules/
 # local data and tool output
 resources/
 .impeccable/
+
+# browser test output
+test-results/
+playwright-report/

@@ -1,111 +1,117 @@
 # Groundwork
 
-Groundwork compares web pages and shows where they agree, where they disagree, and which claims appear in only one source. Ask a question, read the side-by-side comparison, then select a citation to inspect the evidence.
+Groundwork compares what web pages, documents and spreadsheets say about a question. It shows where sources agree, where they conflict and which claims appear in only one, and backs each finding with quotes checked against the source text.
 
-For example, ask **“How long do I have to request a refund, and what proof do I need?”** These fictional policies from the [evaluation dataset](evaluation.py) illustrate how the same two sources can disagree on one point and agree on another.
+![Comparison of two refund policies: a short answer, a matrix marking the refund window as contradicted and the receipt requirement as supported, and verified quotes in the Evidence panel](docs/screenshots/answer.png)
 
-| Finding | Aster | Birch |
-|---|---|---|
-| **Disagree** on the refund window | “Request a refund within 30 days of delivery.” | “We accept refund requests for 60 days after delivery.” |
-| **Agree** on proof of purchase | “A receipt is required for returns.” | “Bring your receipt to make a return.” |
+*An unedited answer from `openai/gpt-oss-20b`, using two fictional policies from the evaluation dataset. The sources conflict on the refund window (30 or 60 days) and agree that a receipt is required.*
 
-## Tools and models
+## Features
 
-| Area | Tools | Role |
-|---|---|---|
-| Runtime and setup | Python 3.13, uv, python-dotenv | Run the backend, manage dependencies, and load local settings |
-| Web API | FastAPI, Uvicorn, Pydantic | Serve the app, validate requests and model output, and stream progress |
-| Page processing | LangChain Community, Unstructured, LangChain Text Splitters | Extract text from URLs and split pages into passages |
-| Embeddings | LangChain Hugging Face, Sentence Transformers, [Qwen3 Embedding 0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) | Encode multilingual passages and questions locally |
-| Vector search | Chroma, LangChain Chroma | Index embeddings and retrieve similar passages per source |
-| Hybrid ranking | [Groundwork’s Python implementation](retrieval.py) | Combine BM25 keyword search with vector results using weighted reciprocal rank fusion |
-| Answer generation | Groq Python SDK, LangChain Groq, `openai/gpt-oss-20b` | Generate structured comparisons from retrieved passages |
-| Evaluation | LangChain Core, [Groundwork’s benchmark](evaluation.py), Python unittest | Track token usage, score retrieval and generated answers, and test pipeline behavior |
-| Interface | HTML, CSS, TypeScript, JavaScript, Geist, markdown-it-py | Display comparisons and benchmark results, and render Markdown summaries |
-| Frontend build | Node.js, npm, TypeScript compiler | Compile the frontend after source edits |
-
-See [pyproject.toml](pyproject.toml) and [package.json](package.json) for direct dependencies. [uv.lock](uv.lock) and [package-lock.json](package-lock.json) pin the full dependency trees.
+- **Source comparison.** Combine up to ten web pages and files (PDF, DOCX, TXT, Markdown, CSV, XLSX, XLS) in one question.
+- **Checked quotes.** Each quote is matched against its retrieved passage. Quotes that don't match are marked, and citations open the source at the cited location.
+- **Evidence labels.** Findings are rated strong, limited, contested or unverified, with a reason. Near-duplicate sources count once.
+- **Local retrieval.** Embedding and search run on your machine. English and Filipino are supported.
+- **Research library.** Sessions save automatically and can be searched, organized, compared and exported.
+- **Spreadsheet analysis.** Filter, group and sort uploaded tables with a fixed set of pandas operations.
+- **Built-in benchmark.** Measure retrieval quality on a versioned dataset from the dashboard.
 
 ## Quick start
 
-You'll need Python 3.13 and [uv](https://docs.astral.sh/uv/). Run these commands from the directory containing `pyproject.toml`.
+Requires Python 3.13 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
-uv run uvicorn app:app --reload
+uv run uvicorn app:app --reload --no-access-log
 ```
 
-**Try retrieval without an API key.** Open the [evaluation dashboard](http://127.0.0.1:8000/evaluation) and select **Run benchmark**. The first run downloads the embedding model, which takes about 1.2 GB of disk space. On CPU, Groundwork loads the weights in 32-bit precision for faster inference, using about 2.4 GB of RAM for the weights alone.
-
-**Compare live pages.** Get a [Groq API key](https://console.groq.com/) and add it to a local `.env` file alongside `app.py`. Git ignores this file.
+To generate answers, create a `.env` file with a [Groq API key](https://console.groq.com/), then restart the server:
 
 ```dotenv
 GROQ_API_KEY=your_key_here
 ```
 
-Restart the server after adding the key. Open [Groundwork](http://127.0.0.1:8000/), select **Try an example** or paste two to ten public URLs, enter a question, and select **Analyze sources**. Use the same pages for follow-up questions.
+Open <http://127.0.0.1:8000>, select **Try an example** or add your own sources, and ask a question.
 
-Keep the server local. It uses your Groq key and shares one in-memory index. Processing a new batch replaces the current pages, and restarting clears the index.
+Without a key, you can still run the retrieval benchmark at <http://127.0.0.1:8000/evaluation>. The embedding model downloads on first use (about 1.2 GB) and needs about 2.4 GB of RAM for its weights.
 
-## How the comparison works
+### Docker
 
-Groundwork uses retrieval-augmented generation (RAG). It searches each page separately so a single page with many relevant passages can't crowd the others out.
+```bash
+docker compose up --build
+```
 
-1. **Index the pages.** LangChain extracts page text and splits it at available headings, paragraphs, lines, and sentence boundaries. Chunks contain up to 1,000 characters with up to 120 characters of overlap. Groundwork embeds them locally with `Qwen/Qwen3-Embedding-0.6B`, stores them in Chroma, and caches up to 2,048 chunk embeddings.
-2. **Find evidence.** Groundwork uses Qwen’s built-in query instruction for questions only. It normalizes both passage and query vectors and embeds each question once. For each page, it combines up to 12 vector matches and 12 BM25 keyword matches using weighted reciprocal rank fusion. The reranker rewards matching phrases and identifiers, penalizes near-duplicates, and keeps up to three passages per page.
-3. **Compare claims.** Groundwork sends the question and selected passages to `openai/gpt-oss-20b` on Groq. The model returns a summary and structured findings labeled `agreed`, `conflict`, or `single`.
-4. **Check quotations.** Groundwork drops unknown passage references and duplicate statements, then checks each quote against its cited passage. It normalizes spacing, case, and punctuation and checks that fragments separated by ellipses appear in order. If no quote matches, it reports insufficient verified evidence.
+The CPU image is about 4.6 GB. Models and research data persist in named volumes.
 
-A **verified** quote means the words appear in the retrieved passage. The model still interprets those words. Check the evidence panel before relying on a conclusion, especially when a quote is struck through.
+## How it works
 
-## Evaluation dashboard
+```mermaid
+flowchart LR
+  S["Web pages<br/>and files"] --> P["Extract and<br/>split text"]
+  P --> I["Embed locally,<br/>index in Chroma"]
+  I --> R["Search each source:<br/>vector + BM25"]
+  Q["Question"] --> R
+  R --> G["Compare claims<br/>(Groq)"]
+  G --> V["Check quotes,<br/>label evidence"]
+  V --> A["Answer with<br/>citations"]
+```
 
-The [dashboard](http://127.0.0.1:8000/evaluation) runs vector search and hybrid retrieval on the same eight questions, 31 passages, and 15 labeled evidence targets. It uses a temporary Chroma collection, so you can benchmark retrieval without replacing your research pages.
+Each source is searched separately, so one long document can't crowd out the others. The language model receives only the question, the selected passages and any follow-up context. Quote checks and evidence labels then run in code, without a model.
 
-| Metric | How to read it |
+A verified quote confirms that the words appear in the source, not that the model interpreted them correctly. Review the evidence before relying on a conclusion.
+
+| Area | Technology |
 |---|---|
-| Recall@3 | What fraction of expected passages appeared in the top three results for their store? |
-| Mean reciprocal rank (MRR) | How high did the expected passages rank? Each target scores 1 for first place, ½ for second, ⅓ for third, or 0 for a miss. |
-| Average retrieval time | Mean time per question, including query embedding. Vector search runs first, so cold starts can affect the comparison. |
+| Backend | Python, FastAPI, SQLite |
+| Retrieval | Qwen3-Embedding-0.6B, Chroma, BM25, optional cross-encoder |
+| Generation | `openai/gpt-oss-20b` on Groq |
+| Frontend | TypeScript, HTML, CSS |
+| Quality | unittest, Playwright, Ruff, mypy, GitHub Actions |
 
-Expand a question to see its expected evidence and ranks. The benchmark uses short, pre-split passages from fictional stores. It isolates retrieval quality and skips live page extraction and chunking.
+## Evaluation
 
-Select **Include Groq answers** to evaluate generated comparisons. This sends eight requests plus possible retries and may incur charges. The dashboard reports quote matches, generation time, token totals when available, and the share of questions with the correct label backed by all expected passages. Review the summaries manually for accuracy.
+The benchmark has 67 questions over 19 fictional documents, including conflicting, multi-step, unanswerable and Filipino questions. These are hybrid retrieval results for the default model, measured on CPU on 2026-12-16:
 
-## API
+| Split | Recall@3 | MRR |
+|---|---|---|
+| Development (50 questions) | 88.0% | 0.822 |
+| Held-out test (17 questions) | 100% | 0.967 |
 
-Explore the [interactive FastAPI docs](http://127.0.0.1:8000/docs) while the server is running.
+These scores cover retrieval only. The quality of generated answers has not been benchmarked yet. See [Evaluation](docs/evaluation.md) for the method, model comparisons and limits.
 
-| Endpoint | Purpose |
-|---|---|
-| `GET /api/status` | Check whether the index is ready and list its sources. |
-| `POST /api/process` | Submit `{"urls": ["https://example.com/"]}` with 1–10 HTTP or HTTPS URLs. Returns loaded and failed URLs. |
-| `POST /api/ask` | Submit `{"question": "What is the refund window?"}` with 1–1,000 characters. Returns the summary, findings, sources, and elapsed time. Responds with HTTP 409 if no pages are indexed. |
-| `GET /api/evaluation` | Read the latest successful benchmark or preview the test cases before the first run. |
-| `POST /api/evaluation` | Run retrieval locally. Append `?generate=true` to include Groq answers. |
+![Evaluation dashboard with retrieval scores for a saved benchmark run and answer metrics marked Not measured](docs/screenshots/evaluation.png)
 
-The process and ask endpoints stream newline-delimited JSON. Read one object per line for progress updates, followed by a final `done`, `result`, or `error` object.
+## Privacy and security
+
+Groundwork is a single-user, local application with no authentication. **Don't expose it to the internet.** Anyone who can reach the port can read the library and use your Groq key.
+
+- Files, saved text and answers stay in a local SQLite database. Questions, relevant excerpts and follow-up context are sent to Groq.
+- Other websites can't read the library or send changes to it: unknown hosts and cross-site writes are refused.
+- Requests to private network addresses are blocked by default, including through redirects.
+- Set `DO_NOT_TRACK=1` to turn off usage reporting by the `unstructured` library. The Docker image sets it.
+
+See [Security and operations](docs/reference.md#security-and-operations) and [Deployment](docs/reference.md#deployment) before running it for others.
 
 ## Development
 
-| File | Responsibility |
-|---|---|
-| [app.py](app.py) | FastAPI routes, progress streams, and Markdown rendering |
-| [rag.py](rag.py) | Page loading, indexing, structured comparison, and quote checks |
-| [retrieval.py](retrieval.py) | Text splitting, embedding cache, BM25, and reranking |
-| [evaluation.py](evaluation.py) | Test policies, expected evidence, and scoring |
-| [static/](static/) | HTML, CSS, TypeScript, and compiled JavaScript |
-
-Run the offline checks without a Groq key.
-
 ```bash
+# Python checks: offline, no API key needed
 uv run python test_compare.py
-uv run python -m unittest test_evaluation
-```
+uv run python -m unittest discover
+uv run ruff check .
+uv run mypy
 
-The compiled JavaScript is checked in. If you edit [the TypeScript sources](static/src/), rebuild with Node.js and npm.
-
-```bash
+# Browser tests: require Google Chrome
 npm ci
+npx playwright test
+
+# Rebuild the checked-in JavaScript after editing static/src
 npm run build
 ```
+
+## Documentation
+
+- [Reference](docs/reference.md): features, configuration, API, deployment and source files
+- [Evaluation](docs/evaluation.md): dataset, metrics and full results
+- [Roadmap](ROADMAP.md)
+- API explorer at <http://127.0.0.1:8000/docs> while the server is running

@@ -1,0 +1,138 @@
+{
+ "version": "v2",
+ "documents": [
+  {
+   "id": "aster-policy",
+   "title": "Aster Outfitters customer policy",
+   "domain": "e-commerce",
+   "language": "en",
+   "file": "docs/aster-policy.md"
+  },
+  {
+   "id": "birch-policy",
+   "title": "Birch Supply customer policy",
+   "domain": "e-commerce",
+   "language": "en",
+   "file": "docs/birch-policy.md"
+  },
+  {
+   "id": "mabuhay-mart",
+   "title": "Mabuhay Mart customer policy",
+   "domain": "e-commerce",
+   "language": "en",
+   "file": "docs/mabuhay-mart.md"
+  },
+  {
+   "id": "aster-mirror",
+   "title": "Aster Outfitters policy as republished by a partner marketplace",
+   "domain": "e-commerce",
+   "language": "en",
+   "file": "docs/aster-mirror.md"
+  },
+  {
+   "id": "tindahan-dalisay",
+   "title": "Patakaran ng Tindahang Dalisay",
+   "domain": "e-commerce",
+   "language": "fil",
+   "file": "docs/tindahan-dalisay.md"
+  },
+  {
+   "id": "nimbus-docs",
+   "title": "Nimbus DB documentation, version 4.2",
+   "domain": "technology",
+   "language": "en",
+   "file": "docs/nimbus-docs.md"
+  },
+  {
+   "id": "nimbus-blog",
+   "title": "Nimbus DB release announcement, March 2026",
+   "domain": "technology",
+   "language": "en",
+   "file": "docs/nimbus-blog.md"
+  },
+  {
+   "id": "orchid-report",
+   "title": "Orchid Foods second-quarter 2026 report",
+   "domain": "business",
+   "language": "en",
+   "file": "docs/orchid-report.md"
+  },
+  {
+   "id": "orchid-news",
+   "title": "Metro Business Daily article on Orchid Foods",
+   "domain": "business",
+   "language": "en",
+   "file": "docs/orchid-news.md"
+  },
+  {
+   "id": "lakeview-handbook",
+   "title": "Lakeview College student handbook 2026",
+   "domain": "education",
+   "language": "en",
+   "file": "docs/lakeview-handbook.md"
+  },
+  {
+   "id": "lakeview-faq",
+   "title": "Lakeview College registrar FAQ",
+   "domain": "education",
+   "language": "en",
+   "file": "docs/lakeview-faq.md"
+  },
+  {
+   "id": "sleep-study-a",
+   "title": "Summary of Hale et al. (2025), adult sleep cohort",
+   "domain": "science",
+   "language": "en",
+   "file": "docs/sleep-study-a.md"
+  },
+  {
+   "id": "sleep-study-b",
+   "title": "Summary of Ruiz and Okafor (2024), student sleep trial",
+   "domain": "science",
+   "language": "en",
+   "file": "docs/sleep-study-b.md"
+  },
+  {
+   "id": "kettle-manual",
+   "title": "Thermo K2 kettle user manual",
+   "domain": "product documentation",
+   "language": "en",
+   "file": "docs/kettle-manual.md"
+  },
+  {
+   "id": "kettle-support",
+   "title": "Thermo support article for the K2 kettle",
+   "domain": "product documentation",
+   "language": "en",
+   "file": "docs/kettle-support.md"
+  },
+  {
+   "id": "paper-hybrid",
+   "title": "Lin and Mendoza (2025), Hybrid retrieval for small corpora",
+   "domain": "research papers",
+   "language": "en",
+   "file": "docs/paper-hybrid.md"
+  },
+  {
+   "id": "paper-dense",
+   "title": "Ortiz (2024), Dense retrieval is enough",
+   "domain": "research papers",
+   "language": "en",
+   "file": "docs/paper-dense.md"
+  },
+  {
+   "id": "leave-2025",
+   "title": "Kestrel Labs leave policy, effective 1 January 2025",
+   "domain": "company policies",
+   "language": "en",
+   "file": "docs/leave-2025.md"
+  },
+  {
+   "id": "leave-2026",
+   "title": "Kestrel Labs leave policy, effective 1 March 2026",
+   "domain": "company policies",
+   "language": "en",
+   "file": "docs/leave-2026.md"
+  }
+ ]
+}

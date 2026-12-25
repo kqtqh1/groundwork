@@ -1,18 +1,26 @@
+import logging
+import io
 import re
-from uuid import uuid4
+
+import credibility
+import semantic_cache
+import research
+import security
+from langchain_core.documents import Document
 from dotenv import load_dotenv
 from typing import Literal
 from pydantic import BaseModel, Field
-from langchain_community.document_loaders import UnstructuredURLLoader
 from functools import lru_cache
-from retrieval import CachedEmbeddings, retrieve, split_pages
+from retrieval import CachedEmbeddings, reranker_setting, retrieve, split_pages
 from langchain_chroma import Chroma
 from langchain_groq import ChatGroq
 from langchain_huggingface import HuggingFaceEmbeddings
 
 load_dotenv()
+log = logging.getLogger("groundwork")
 EMBEDDING_MODEL = "Qwen/Qwen3-Embedding-0.6B"
 COLLECTION_NAME = "groundwork"
+INDEX_BATCH = 1000
 
 
 comparer = None
@@ -87,50 +95,149 @@ def initialize_components():
 
 
 
-def process_urls(urls):
-    """this function scraps data from a url and stores it in the vector db
-    :param urls: input urls
-    :return:
-    """
-    yield("Initializing components...")
+def load_page(url):
+    """Fetch a web page through security.fetch and extract text the way UnstructuredURLLoader did."""
+    from unstructured.partition.auto import partition
+    body, content_type = security.fetch(url, {"User-Agent": "GroundworkRAG/1.0 (educational RAG demo)"})
+    elements = partition(file=io.BytesIO(body), content_type=content_type)
+    return [Document(page_content="\n\n".join(str(e) for e in elements), metadata={"source": url})]
+
+
+def source_texts(session, source, fresh=False):
+    cached = research.snapshot(session, source) if session and not fresh else None
+    if cached:
+        return cached
+    if source.startswith("/api/"):
+        data = [Document(page_content=text, metadata={"location": location})
+                for location, text in research.document(source) or []]
+    else:
+        data = load_page(source)  # validates every hop again, right before each request
+    texts = []
+    for doc in split_pages(data):
+        if doc.page_content.strip():
+            # Prefix each split fragment so the reranker retains its provenance.
+            location = doc.metadata.get("location", "")
+            texts.append(f"{location}\n{doc.page_content}" if source.startswith("/api/") else doc.page_content)
+    if texts and session:
+        research.remember(session, source, texts)
+    return texts
+
+
+def process_urls(urls, session=None, reset=False, refresh=()):
+    """Append missing sources only. Retrieval filters out deselected sources.
+
+    Yields stage names as strings and per-source progress as {"source", "state"} dicts,
+    where state is reading, read, indexing, indexed or failed. `refresh` lists sources
+    to fetch again instead of reusing indexed or saved passages."""
+    yield "Initializing components..."
     initialize_components()
+    if reset or not session:
+        vector_store.reset_collection()
+        semantic_cache.cache.invalidate()
+    yield "Loading data..."
+    new = {}
+    for source in urls:
+        fresh = source in refresh
+        if not fresh and vector_store.get(where={"source": source}, limit=1)["ids"]:
+            yield {"source": source, "state": "indexed"}
+            continue
+        yield {"source": source, "state": "reading"}
+        try:
+            # a refresh fetches anew; old passages stay until new ones exist
+            texts = source_texts(session, source, fresh)
+        except Exception:
+            # one unreachable page should not stop the others
+            log.exception("could not load a source")
+            texts = []
+        if texts:
+            new[source] = texts
+        yield {"source": source, "state": "read" if texts else "failed"}
+    yield "Splitting text..."
+    yield "Adding docs to vector DB..."
+    for source, texts in new.items():
+        yield {"source": source, "state": "indexing"}
+        if source in refresh and (old := vector_store.get(where={"source": source})["ids"]):
+            vector_store.delete(ids=old)
+        for i in range(0, len(texts), INDEX_BATCH):  # Chroma rejects large writes
+            batch = texts[i:i + INDEX_BATCH]
+            vector_store.add_texts(batch, metadatas=[{"source": source} for _ in batch])
+        semantic_cache.cache.invalidate([source])
+        yield {"source": source, "state": "indexed"}
+    yield "Done adding docs to the database"
 
-    yield("Resetting vector store...")
-    vector_store.reset_collection()
 
-    yield("Loading data...")
-    # sites like Wikipedia reject requests without a descriptive User-Agent
-    loader = UnstructuredURLLoader(urls=urls, headers={"User-Agent": "GroundworkRAG/1.0 (educational RAG demo)"})
-    data = loader.load()
+PUNCTUATION = str.maketrans("‘’“”–—  ", "''\"\"--  ")
 
-    yield("Splitting text...")
-    docs = split_pages(data)
-    if not docs:
-        return
-
-    yield("Adding docs to vector DB...")
-    uuids = [str(uuid4()) for _ in range(len(docs))]
-    vector_store.add_documents(docs, ids=uuids)
-
-    yield("Done adding docs to the database")
 
 def _normalize(text):
-    text = text.lower().translate(str.maketrans("‘’“”–—  ", "''\"\"--  "))
+    text = text.lower().translate(PUNCTUATION)
     return re.sub(r"\s+", " ", text).strip(" .,;:\"'")
+
+
+def quote_spans(quote, passage):
+    """Map normalized matches back to exact offsets in the original passage."""
+    matches = list(re.finditer(r"\s+|.", passage))
+    chars, offsets = [], []
+    for match in matches:
+        value = re.sub(r"\s+", " ", match.group().lower().translate(PUNCTUATION))
+        chars.append(value)
+        offsets.extend([match.span()] * len(value))
+    haystack = "".join(chars)
+    spans = []
+    offset = 0
+    for part in re.split(r"\.\.\.|…", quote):
+        fragment = _normalize(part)
+        if not fragment:
+            continue
+        start = haystack.find(fragment, offset)
+        if start < 0:
+            return []
+        offset = start + len(fragment)
+        spans.append([offsets[start][0], offsets[offset-1][1]])
+    return spans
 
 
 def quote_in_passage(quote, passage):
     """True when every fragment of the quote (split on ellipses) appears in the passage."""
-    haystack = _normalize(passage)
-    fragments = [_normalize(f) for f in re.split(r"\.\.\.|…", quote)]
-    fragments = [f for f in fragments if f]
-    offset = 0
-    for fragment in fragments:
-        start = haystack.find(fragment, offset)
-        if start < 0:
-            return False
-        offset = start + len(fragment)
-    return bool(fragments)
+    return bool(quote_spans(quote, passage))
+
+
+NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def numbers(text):
+    """Numbers as written, without thousands separators: "1,240" and "1240" match, and a decimal
+    comma reads as a decimal point: "3,5" is 3.5."""
+    return {re.sub(r",(?=\d{3}(?!\d))", "", n).replace(",", ".") for n in NUMBER.findall(text or "")}
+
+
+def support(point, statements):
+    """Claim-level label from deterministic checks only.
+
+    supported: every statement's quote is verified and every number in the claim appears in a verified quote.
+    partially supported: some quotes verified, or a number in the claim or a paraphrase is missing from its quote.
+    unsupported: no quote verified. The finding stays visible so rejected claims can be inspected."""
+    verified = [s for s in statements if s["verified"]]
+    if not verified:
+        return "unsupported"
+    quoted = set().union(*(numbers(s["quote"]) for s in verified))
+    if len(verified) < len(statements) or not numbers(point) <= quoted or any(s.get("unquoted_numbers") for s in verified):
+        return "partially supported"
+    return "supported"
+
+
+# "P3" and "source 2" name passages and sources; they are not claims
+REFERENCE = re.compile(r"\bP\d+\b|\bsources?\s+\d+(?:\s*(?:,|and|&|or)\s*\d+)*\b", re.IGNORECASE)
+
+
+def unquoted_summary_numbers(summary, findings):
+    """Numbers in the summary that no verified quote contains, in reading order.
+
+    The model writes the summary freely, so this is its only check. A listed number may be wrong,
+    calculated, spelled out in the source ("sixty"), or repeated from the question."""
+    quoted = set().union(*(numbers(s["quote"]) for f in findings for s in f["statements"] if s["verified"]))
+    text = REFERENCE.sub(" ", summary)
+    return [n for n in dict.fromkeys(next(iter(numbers(m))) for m in NUMBER.findall(text)) if n not in quoted]
 
 
 def reconcile(comparison, passages, sources):
@@ -139,11 +246,17 @@ def reconcile(comparison, passages, sources):
     by_id = {p["id"]: p for p in passages}
     findings = []
     for f in comparison.findings:
-        statements = [
-            {"source": sources.index(by_id[s.passage_id]["source"]) + 1, "passage_id": s.passage_id,
-             "quote": s.quote, "says": s.says, "verified": quote_in_passage(s.quote, by_id[s.passage_id]["text"])}
-            for s in f.statements if s.passage_id in by_id
-        ]
+        statements = []
+        for s in f.statements:
+            passage = by_id.get(s.passage_id)
+            if not passage:
+                continue
+            spans = quote_spans(s.quote, passage["text"])
+            statements.append(dict(source=sources.index(passage["source"]) + 1,
+                                   passage_id=s.passage_id, quote=s.quote, says=s.says,
+                                   location=passage.get("location", ""), verified=bool(spans), passage=passage["text"], spans=spans,
+                                   # numbers the paraphrase adds that its own quote does not contain
+                                   unquoted_numbers=sorted(numbers(s.says) - numbers(s.quote))))
         # the model sometimes repeats a statement verbatim
         statements = list({(s["passage_id"], s["quote"]): s for s in statements}.values())
         if not statements:
@@ -154,11 +267,12 @@ def reconcile(comparison, passages, sources):
             status = "single"
         elif status == "single":
             status = "agreed"
-        findings.append({"point": f.point, "status": status, "statements": statements})
+        findings.append({"point": f.point, "status": status, "statements": statements,
+                         "support": support(f.point, statements)})
     return findings
 
 
-def compare_sources_steps(query, urls):
+def compare_sources_steps(query, urls, previous=None, reranker=None, cache=None):
     """Retrieve passages from each source separately, then line up what the sources say,
     with exact quotes checked against the passages. Yields ("step", name) as each stage
     starts, then ("result", comparison) last, so callers can show real progress."""
@@ -167,8 +281,39 @@ def compare_sources_steps(query, urls):
 
     yield ("step", "retrieve")
     # per-source retrieval: a plain top-k search can return passages from one page only
-    passages = retrieve(vector_store, embeddings(), query, urls)
-    yield from compare_passages(query, passages)
+    search = query
+    if previous:
+        topic = previous["question"][:300]
+        search = f"{query} (previous topic: {topic})"
+        query = (f"Previous question for context only: {topic}\n"
+                 f"Previous answer for resolving references only, never evidence: {previous['summary'][:600]}\n"
+                 f"Current question: {query}")
+    vector = embeddings().embed_query(search)
+    # per-request settings from the UI; None falls back to the server's environment settings
+    reranker = reranker_setting() if reranker is None else (None if reranker == "fusion" else reranker)
+    use_cache = (semantic_cache.enabled() if cache is None else cache) and not previous  # a follow-up depends on the previous turn
+    if use_cache and (hit := semantic_cache.cache.get(query, vector, urls, reranker)):
+        result, match = hit
+        yield ("result", result | {"cached": match})
+        return
+    passages = retrieve(vector_store, embeddings(), search, urls, reranker=reranker, vector=vector)
+    for passage in passages:
+        if passage["source"].startswith("/api/"):
+            location, sep, text = passage["text"].partition("\n")
+            if sep and (passage["source"].startswith("/api/files/") or re.fullmatch(r"Page \d+", location)):
+                passage.update(location=location, text=text)
+    for step in compare_passages(query, passages):
+        if step[0] == "result" and step[1]["sources"]:
+            try:
+                credibility.annotate(step[1], {s: vector_store.get(where={"source": s}, include=["documents"])["documents"]
+                                               for s in step[1]["sources"]})
+            except Exception:
+                # labels and metadata are extras: a failure here must not lose the verified comparison
+                log.exception("could not annotate source credibility")
+        # a transient failure (nothing verified) is not worth repeating for an hour
+        if use_cache and step[0] == "result" and any(s["verified"] for f in step[1]["findings"] for s in f["statements"]):
+            semantic_cache.cache.put(query, vector, urls, step[1], reranker)
+        yield step
 
 
 def compare_passages(query, passages):
@@ -178,7 +323,7 @@ def compare_passages(query, passages):
         return
 
     yield ("step", "compare")
-    listing = "\n\n".join(f"[{p['id']}] (source {sources.index(p['source']) + 1})\n{p['text']}" for p in passages)
+    listing = "\n\n".join(f"[{p['id']}] (source {sources.index(p['source']) + 1}) {p.get('location', '')}\n{p['text']}" for p in passages)
     comparison = comparer.invoke(COMPARE_PROMPT.format(question=query, passages=listing))
 
     yield ("step", "verify")

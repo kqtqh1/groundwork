@@ -53,3 +53,58 @@ summary:hover { text-decoration:underline; text-underline-offset:4px; }
   #run[aria-busy="true"]::before { animation: benchmark-spin .8s linear infinite; }
 }
 @keyframes benchmark-spin { to { transform: rotate(1turn); } }
+
+/* ---------- dashboard 2.0 ---------- */
+.benchmark section { margin-bottom: 28px; }
+.benchmark h3 { font-size: 15px; margin: 22px 0 8px; letter-spacing: -.01em; }
+.actions select, .history-tools select, .history-tools input { font: 400 13px/1.3 var(--sans); color: var(--ink); background: var(--field);
+  border: 1px solid var(--hair); border-radius: 10px; padding: 7px 10px; }
+.run-label { font-size: 13px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+.metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 18px; margin: 14px 0; }
+.metric-label { font-size: 13px; color: var(--muted); }
+.metric-sub { display: block; font-size: 12px; color: var(--muted); }
+.metric.small strong { font-size: 22px; }
+.metric.na strong { font-size: 15px; color: var(--muted); font-weight: 500; letter-spacing: 0; }
+.metric-foot, .empty { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.delta { font-weight: 600; white-space: nowrap; }
+.delta.up { color: var(--ink); }
+.delta.down { color: var(--error); }
+.run-progress { background: var(--sheet); box-shadow: var(--sheet-shadow); border-radius: 20px; padding: 18px 22px; }
+.run-progress-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.run-progress-head span { color: var(--muted); font-size: 13px; flex: 1; }
+.run-progress progress { width: 100%; height: 8px; margin: 12px 0 6px; accent-color: var(--accent-ink); }
+#message.error { color: var(--error); }
+.history-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 12px 0; font-size: 13px; color: var(--muted); }
+.table-scroll { overflow-x: auto; }
+table.data { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.data th, table.data td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+table.data thead th { color: var(--muted); font-weight: 600; }
+.row-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.row-actions .link-btn { font-size: 13px; padding: 0; }
+.trend svg { width: 100%; max-width: 640px; height: auto; display: block; }
+.trend polyline { fill: none; stroke-width: 2; }
+.line-recall { stroke: var(--ink); fill: var(--ink); }
+.line-mrr { stroke: var(--accent-ink); fill: var(--accent-ink); }
+.legend { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.key.recall, .key.dense { background: var(--ink); }
+.key.mrr, .key.hybrid { background: var(--accent); }
+.histogram { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; height: 140px; max-width: 640px; }
+.bin { display: flex; flex-direction: column; gap: 4px; }
+.bars { flex: 1; display: flex; align-items: flex-end; gap: 3px; border-bottom: 1px solid var(--hair-2); }
+.bar { flex: 1; min-height: 1px; border-radius: 3px 3px 0 0; }
+.bar.dense { background: var(--ink); }
+.bar.hybrid { background: var(--accent); }
+.bin-label { font-size: 11px; color: var(--muted); text-align: center; }
+.failed-only { font-size: 13px; color: var(--muted); display: block; margin-top: 8px; }
+#cases summary .bad { color: var(--error); }
+.tag { font-size: 10px; font-weight: 620; padding: 2px 6px; border-radius: 999px; background: var(--wash); color: var(--muted); }
+.case-body { padding: 0 0 16px 22px; font-size: 13px; }
+.case-body li.expected { font-weight: 600; }
+.case-body code { font-size: 11px; color: var(--muted); }
+.ranked { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px; }
+.ranked .src { color: var(--muted); margin: 6px 0 0; }
+
+/* Embedding model comparison: value with an inline bar */
+.cell-bar { display:grid; grid-template-columns:3.5em minmax(60px, 1fr); align-items:center; gap:8px; }
+.cell-bar .track { margin:0; height:6px; }

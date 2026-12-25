@@ -1,14 +1,25 @@
 """Per-source BM25 and dense retrieval with reciprocal rank fusion."""
 import math
+import os
 import re
 from collections import Counter, OrderedDict
+from functools import lru_cache
 from threading import Lock
 
 from langchain_core.embeddings import Embeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 K = 3
-STOP = set("a an the of for how what when which where is are to do does in on and or can i my".split())
+CHUNK_SIZE, CHUNK_OVERLAP = 1000, 120
+# Optional second-stage reranker. Off unless GROUNDWORK_RERANKER=cross-encoder; the model is English-only.
+CROSS_ENCODER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+STOP_EN = set("a an the of for how what when which where is are to do does in on and or can i my".split())
+# Filipino function words and particles. Mixed English and Filipino text uses both lists.
+STOP_FIL = set("ang ng mga sa na ay at para kung si ni sina nina ba ho ko mo ka niya nila namin natin ito iyan iyon "
+               "yung yun lang din rin naman nga o kay kina mayroon".split())  # not "may", "pa", "po": also May, PA, PO
+STOP = STOP_EN | STOP_FIL
+# Filipino verb prefixes written with a hyphen before a borrowed word: mag-refund, nag-order, i-check.
+PREFIXES = {"mag", "nag", "pag", "pinag", "ipag", "maka", "naka", "makapag", "nakapag", "ma", "na", "i", "ika", "pa", "ka"}
 
 
 class CachedEmbeddings(Embeddings):
@@ -35,14 +46,22 @@ class CachedEmbeddings(Embeddings):
 
 def split_pages(pages):
     splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000, chunk_overlap=120,
+        chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP,
         separators=[r"\n(?=#{1,6} )", r"\n\n+", r"\n", r"(?<=[.!?]) ", " ", ""],
         is_separator_regex=True)
     return splitter.split_documents(pages)
 
 
 def tokens(text):
-    return [w for w in re.findall(r"\w+(?:[-.]\w+)*", text.casefold()) if w not in STOP]
+    out = []
+    for word in re.findall(r"\w+(?:[-.]\w+)*", text.casefold()):
+        if word in STOP:
+            continue
+        out.append(word)
+        prefix, dash, stem = word.partition("-")
+        if dash and prefix in PREFIXES and stem and stem not in STOP:
+            out.append(stem)  # mag-refund also matches refund
+    return out
 
 
 def bm25(query, texts):
@@ -80,6 +99,11 @@ def rerank(query, dense, texts):
     for text in scores:
         if identifiers and identifiers.issubset(words[text]):
             scores[text] += .30
+    return select(scores, words)
+
+
+def select(scores, words):
+    """Top K by score, penalizing near-duplicates of passages already chosen. Scores must be positive."""
     selected = []
     while scores and len(selected) < K:
         best = max(scores, key=scores.get)
@@ -92,15 +116,41 @@ def rerank(query, dense, texts):
     return selected
 
 
-def retrieve(store, model, question, sources, hybrid=True):
-    vector = model.embed_query(question)
+@lru_cache(maxsize=1)
+def cross_encoder():
+    from sentence_transformers import CrossEncoder
+
+    return CrossEncoder(CROSS_ENCODER)
+
+
+def cross_rerank(query, dense, texts):
+    """Score the hybrid candidate pool (top 12 dense plus top 12 BM25) with a cross-encoder."""
+    lexical = bm25(tokens(query), texts)[:12] if texts else []
+    pool = list(dict.fromkeys(list(dict.fromkeys(dense))[:12] + lexical))
+    if not pool:
+        return []
+    logits = cross_encoder().predict([(query, t) for t in pool])
+    # sigmoid keeps scores positive, so the duplicate penalty in select() always lowers them
+    scores = {t: 1 / (1 + math.exp(-float(s))) for t, s in zip(pool, logits)}
+    return select(scores, {t: tokens(t) for t in pool})
+
+
+def reranker_setting():
+    return "cross-encoder" if os.environ.get("GROUNDWORK_RERANKER") == "cross-encoder" else None
+
+
+def retrieve(store, model, question, sources, hybrid=True, reranker=None, vector=None):
+    """reranker: None for Groundwork's fusion reranker, or "cross-encoder" (hybrid only).
+    vector: the question's embedding, when the caller already has it."""
+    vector = model.embed_query(question) if vector is None else vector
     passages = []
     for source in sources:
         where = {"source": source}
         docs = store.similarity_search_by_vector(vector, k=12 if hybrid else K, filter=where)
         texts = [d.page_content for d in docs]
         if hybrid and texts:
-            texts = rerank(question, texts, store.get(where=where, include=["documents"])["documents"])
+            everything = store.get(where=where, include=["documents"])["documents"]
+            texts = (cross_rerank if reranker == "cross-encoder" else rerank)(question, texts, everything)
         for text in texts:
             passages.append(dict(id=f"P{len(passages)+1}", source=source, text=text))
     return passages
