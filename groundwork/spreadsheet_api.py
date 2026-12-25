@@ -7,8 +7,8 @@ from zipfile import BadZipFile
 from fastapi import APIRouter, HTTPException
 import xlrd
 
-import research
-import spreadsheet
+from groundwork import research
+from groundwork import spreadsheet
 
 router = APIRouter()
 

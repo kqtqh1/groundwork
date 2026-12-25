@@ -9,6 +9,24 @@ permissions:
   contents: read
 
 jobs:
+  # Separate from `test` so a lint failure is never mistaken for a test failure.
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.5"
+          enable-cache: true
+
+      - name: Install lint tools
+        run: uv sync --locked --only-group dev  # ruff and mypy only, not the ML stack
+
+      - name: Lint
+        run: uv run --no-sync ruff check .
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -29,16 +47,13 @@ jobs:
           enable-cache: true
 
       - name: Install Python dependencies
-        run: uv sync --frozen
-
-      - name: Lint
-        run: uv run ruff check .
+        run: uv sync --locked  # fails if uv.lock no longer matches pyproject.toml
 
       - name: Type-check Python
         run: uv run mypy
 
       - name: Unit tests
-        run: uv run python -W error::ResourceWarning -m unittest discover
+        run: uv run python -W error::ResourceWarning -m unittest discover -s tests
 
       - uses: actions/setup-node@v4
         with:

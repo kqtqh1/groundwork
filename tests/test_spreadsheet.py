@@ -11,10 +11,10 @@ from openpyxl import Workbook
 from pydantic import ValidationError
 import xlrd
 
-import app
-import research
-import spreadsheet
-from spreadsheet import SpecError, analyze, schema
+from groundwork import app
+from groundwork import research
+from groundwork import spreadsheet
+from groundwork.spreadsheet import SpecError, analyze, schema
 
 SALES = b"""Region,Item,Units,Price,Note
 East,Book,3,10.5,

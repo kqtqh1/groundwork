@@ -2,7 +2,7 @@
 import unittest
 from math import log2
 
-import metrics
+from groundwork import metrics
 
 
 class RetrievalMetricTests(unittest.TestCase):

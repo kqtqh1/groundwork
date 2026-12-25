@@ -1,12 +1,12 @@
-"""Language-aware tokens, claim-level support and the semantic cache. Run with python -m unittest test_answer_pipeline."""
+"""Language-aware tokens, claim-level support and the semantic cache. Run with python -m unittest tests.test_answer_pipeline."""
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import rag
-import retrieval
-import semantic_cache
-from retrieval import tokens
+from groundwork import rag
+from groundwork import retrieval
+from groundwork import semantic_cache
+from groundwork.retrieval import tokens
 
 
 class TokenTests(unittest.TestCase):
@@ -102,7 +102,7 @@ class CacheTests(unittest.TestCase):
 
     def test_stats_and_clear_endpoints(self):
         from fastapi.testclient import TestClient
-        import app
+        from groundwork import app
         self.cache.put("q", [1, 0], ["a"], {"n": 1})
         with patch.object(semantic_cache, "cache", self.cache), TestClient(app.app, base_url="http://127.0.0.1:8000") as client:
             stats = client.get("/api/cache").json()
@@ -175,7 +175,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_settings_endpoint_loads_nothing(self):
         from fastapi.testclient import TestClient
-        import app
+        from groundwork import app
         with patch.object(retrieval, "cross_encoder", side_effect=AssertionError("loaded")), \
                 patch.dict("os.environ", {"GROUNDWORK_SEMANTIC_CACHE": "off"}), TestClient(app.app, base_url="http://127.0.0.1:8000") as client:
             body = client.get("/api/settings").json()
@@ -185,7 +185,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_missing_key_is_named_in_the_error(self):
         from fastapi.testclient import TestClient
-        import app
+        from groundwork import app
 
         def compare(*args):
             raise ConnectionError("Illegal header value b'Bearer '")
@@ -210,7 +210,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_ask_reports_unquoted_summary_numbers(self):
         from fastapi.testclient import TestClient
-        import app
+        from groundwork import app
 
         def compare(*args):
             yield ("result", {"summary": "Refunds last 999 days.", "sources": ["a"], "findings": [

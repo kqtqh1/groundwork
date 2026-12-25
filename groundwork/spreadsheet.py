@@ -15,7 +15,7 @@ import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 import xlrd
 
-import documents
+from groundwork import documents
 
 EXTENSIONS = {".csv", ".xlsx", ".xls"}
 MAX_ROWS = 100_000          # data rows per sheet; larger sheets are refused, never silently cut

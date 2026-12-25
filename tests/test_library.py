@@ -14,11 +14,11 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
-import app
-import jobs
-import preview
-import rag
-import research
+from groundwork import app
+from groundwork import jobs
+from groundwork import preview
+from groundwork import rag
+from groundwork import research
 
 A, B = str(uuid4()), str(uuid4())
 
@@ -307,7 +307,7 @@ class BenchmarkApiTests(TempDB):
         self.fail("benchmark did not finish")
 
     def test_run_history_export_and_failure_keeps_last_success(self):
-        import evaluation
+        from groundwork import evaluation
         from langchain_core.embeddings import DeterministicFakeEmbedding
         client = TestClient(app.app, base_url="http://127.0.0.1:8000")
         self.assertEqual(client.get("/api/evaluation").json()["status"], "preview")

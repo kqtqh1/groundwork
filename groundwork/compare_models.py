@@ -4,9 +4,9 @@ Each model runs in a fresh Python process, so load time and peak memory are meas
 Processes run with HF_HUB_OFFLINE=1 unless --allow-download is given: a model that is not already
 in the local Hugging Face cache is reported as unavailable, never downloaded.
 
-    uv run python compare_models.py                      # every known model that is cached
-    uv run python compare_models.py BAAI/bge-small-en-v1.5
-    uv run python compare_models.py --allow-download BAAI/bge-m3
+    uv run python -m groundwork.compare_models                      # every known model that is cached
+    uv run python -m groundwork.compare_models BAAI/bge-small-en-v1.5
+    uv run python -m groundwork.compare_models --allow-download BAAI/bge-m3
 
 Choose models on the dev split; the test split is for final reporting only.
 """
@@ -20,8 +20,8 @@ from uuid import uuid4
 
 
 def child(name, split, rerank=False):
-    import evaluation
-    import research
+    from groundwork import evaluation
+    from groundwork import research
 
     report = evaluation.benchmark(split=split, embedding=name, rerank=rerank)
     # Linux reports ru_maxrss in kilobytes
@@ -40,7 +40,7 @@ def fmt(v):
 
 
 def main():
-    import evaluation
+    from groundwork import evaluation
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("models", nargs="*", help="model names (default: all known models)")
@@ -56,7 +56,7 @@ def main():
     env = dict(os.environ) | ({} if args.allow_download else {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"})
     for name in args.models or evaluation.EMBEDDING_MODELS:
         print(f"\n{name}", flush=True)
-        proc = subprocess.run([sys.executable, __file__, "--child", name, "--split", args.split, *(["--rerank"] if args.rerank else [])],
+        proc = subprocess.run([sys.executable, "-m", "groundwork.compare_models", "--child", name, "--split", args.split, *(["--rerank"] if args.rerank else [])],
                               env=env, capture_output=True, text=True)
         lines = proc.stdout.strip().splitlines()
         if proc.returncode or not lines:

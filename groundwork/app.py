@@ -1,6 +1,6 @@
 """FastAPI front end for the RAG pipeline in rag.py.
 
-Run: uvicorn app:app --reload   (from this folder), then open http://127.0.0.1:8000
+Run: uvicorn groundwork.app:app --reload   (from the repository root), then open http://127.0.0.1:8000
 """
 import asyncio
 import json
@@ -16,7 +16,7 @@ from urllib.parse import quote
 from uuid import UUID
 from fastapi import Request, Response
 from starlette.concurrency import run_in_threadpool
-import research
+from groundwork import research
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -28,21 +28,22 @@ from markdown_it import MarkdownIt
 from langchain_core.exceptions import OutputParserException
 from pydantic import BaseModel, Field, HttpUrl, ValidationError
 
-import rag
-import retrieval
+from groundwork import rag
+from groundwork import retrieval
 from huggingface_hub import try_to_load_from_cache
-import jobs
-import preview
-import security
-import semantic_cache
-import spreadsheet_api
-import evaluation_api
+from groundwork import jobs
+from groundwork import preview
+from groundwork import security
+from groundwork import semantic_cache
+from groundwork import spreadsheet_api
+from groundwork import evaluation_api
 
 logging.basicConfig(level=os.environ.get("GROUNDWORK_LOG_LEVEL", "INFO").upper(),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("groundwork")
-VERSION = tomllib.loads((Path(__file__).parent / "pyproject.toml").read_text())["project"]["version"]
-STATIC_DIR = Path(__file__).parent / "static"
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+STATIC_DIR = ROOT / "static"
 
 # html=False escapes any raw HTML the model writes, so its output can't inject markup.
 md = MarkdownIt("commonmark", {"html": False}).enable("table")

@@ -17,9 +17,9 @@ os.environ["GROUNDWORK_DB"] = str(Path(mkdtemp(prefix="groundwork-e2e-")) / "res
 import uvicorn  # noqa: E402
 from openpyxl import Workbook  # noqa: E402
 
-import app  # noqa: E402
-import rag  # noqa: E402
-import research  # noqa: E402
+from groundwork import app  # noqa: E402
+from groundwork import rag  # noqa: E402
+from groundwork import research  # noqa: E402
 
 
 class Store:

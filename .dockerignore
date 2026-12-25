@@ -20,5 +20,4 @@ playwright-report/
 
 # tests and frontend sources (static/*.js is committed, so the image needs no Node build)
 tests/
-test_*.py
 static/src/

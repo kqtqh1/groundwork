@@ -22,7 +22,7 @@ Requires Python 3.13 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
-uv run uvicorn app:app --reload --no-access-log
+uv run uvicorn groundwork.app:app --reload --no-access-log
 ```
 
 To generate answers, create a `.env` file with a [Groq API key](https://console.groq.com/), then restart the server:
@@ -96,8 +96,7 @@ See [Security and operations](docs/reference.md#security-and-operations) and [De
 
 ```bash
 # Python checks: offline, no API key needed
-uv run python test_compare.py
-uv run python -m unittest discover
+uv run python -m unittest discover -s tests
 uv run ruff check .
 uv run mypy
 

@@ -14,7 +14,7 @@ Benchmarks run as background jobs with live progress and can be cancelled. Every
 | MRR | Deterministic | Mean of 1 ÷ the rank of the best expected passage within its source, 0 for a miss |
 | NDCG@3 | Deterministic | Discounted gain with binary relevance, averaged over sources that hold evidence |
 | Latency | Measured | Retrieval time per question, including query embedding (mean, median, p95) |
-| Quote verification, label, contradiction and abstention accuracy | Deterministic, needs generated answers | See [metrics.py](../metrics.py) |
+| Quote verification, label, contradiction and abstention accuracy | Deterministic, needs generated answers | See [metrics.py](../groundwork/metrics.py) |
 | Tokens and cost | Measured, needs generated answers | Token counts from Groq. Cost appears only when `GROQ_INPUT_PRICE_PER_M` and `GROQ_OUTPUT_PRICE_PER_M` are set |
 | Faithfulness, answer relevance, context precision and recall | LLM-judged | Not measured yet. Shown as “Not measured” |
 
@@ -24,7 +24,7 @@ Unanswerable questions have no expected passages, so retrieval averages exclude 
 
 Measured on 2026-12-16 on CPU (WSL2 laptop), dataset v2, no generated answers. Choose settings on the dev split (50 questions, 46 with expected evidence); the test split (17 questions) is for final reporting only and was not used to choose anything. Latency is the median retrieval time per question, including the query embedding.
 
-**Embedding models** (`uv run python compare_models.py`, each model in a fresh offline process):
+**Embedding models** (`uv run python -m groundwork.compare_models`, each model in a fresh offline process):
 
 | Model | Dev recall@3 | Dev MRR | Dev NDCG@3 | Test recall@3 | Filipino recall | Median latency | Index 250 chunks | Peak memory |
 |---|---|---|---|---|---|---|---|---|
@@ -33,9 +33,9 @@ Measured on 2026-12-16 on CPU (WSL2 laptop), dataset v2, no generated answers. C
 | Alibaba-NLP/gte-base-en-v1.5 | 85.9% | 0.837 | 0.798 | 96.7% | 71.4% | 72 ms | 64 s | 1.7 GB |
 | BAAI/bge-m3 | Not measured: not in the local model cache, and the comparison does not download models | | | | | | | |
 
-Hybrid retrieval is shown; dense-only scores were within one point on dev for every model. On dev, the three models are within about one expected passage of each other, which is noise at this size. The clear difference is Filipino: the English-only models miss Filipino evidence that Qwen finds. Qwen stays the default. bge-small is a reasonable choice for English-only collections on slow hardware: it indexes about 20 times faster and uses a quarter of the memory. Quality columns come from the final runs after the last label and tokenizer fixes (`compare_models.py --rerank`). Latency, index time and peak memory come from the earlier runs without the cross-encoder loaded: the final runs overlapped with other work and held a second model in memory. Qwen's timing was measured with nothing else running; the others overlapped with other work, so their latency is approximate.
+Hybrid retrieval is shown; dense-only scores were within one point on dev for every model. On dev, the three models are within about one expected passage of each other, which is noise at this size. The clear difference is Filipino: the English-only models miss Filipino evidence that Qwen finds. Qwen stays the default. bge-small is a reasonable choice for English-only collections on slow hardware: it indexes about 20 times faster and uses a quarter of the memory. Quality columns come from the final runs after the last label and tokenizer fixes (`python -m groundwork.compare_models --rerank`). Latency, index time and peak memory come from the earlier runs without the cross-encoder loaded: the final runs overlapped with other work and held a second model in memory. Qwen's timing was measured with nothing else running; the others overlapped with other work, so their latency is approximate.
 
-**Cross-encoder reranking** (`compare_models.py --rerank`, `cross-encoder/ms-marco-MiniLM-L-6-v2` over the hybrid candidates, Qwen embeddings):
+**Cross-encoder reranking** (`python -m groundwork.compare_models --rerank`, `cross-encoder/ms-marco-MiniLM-L-6-v2` over the hybrid candidates, Qwen embeddings):
 
 | Reranker | Dev recall@3 | Dev MRR | Dev NDCG@3 | Filipino recall | Median latency |
 |---|---|---|---|---|---|

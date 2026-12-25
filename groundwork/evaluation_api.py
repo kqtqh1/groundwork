@@ -12,13 +12,13 @@ from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-import evaluation
-import jobs
-import research
+from groundwork import evaluation
+from groundwork import jobs
+from groundwork import research
 
 router = APIRouter()
 log = logging.getLogger(__name__)
-STATIC_DIR = Path(__file__).parent / "static"
+STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 
 
 @router.get("/evaluation", include_in_schema=False)

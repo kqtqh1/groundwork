@@ -1,5 +1,5 @@
-"""Offline checks for the quote verifier and status reconciler. Run: python test_compare.py"""
-from rag import Comparison, Finding, Statement, quote_in_passage, reconcile
+"""Offline checks for the quote verifier and status reconciler. Run: python -m tests.test_compare"""
+from groundwork.rag import Comparison, Finding, Statement, quote_in_passage, reconcile
 
 PASSAGES = [
     {"id": "P1", "source": "https://a.example/x", "text": "Refunds are issued within 30 days of purchase.\nShipping is free."},

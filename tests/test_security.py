@@ -10,10 +10,10 @@ import requests
 
 from fastapi.testclient import TestClient
 
-import app
-import rag
-import research
-import security
+from groundwork import app
+from groundwork import rag
+from groundwork import research
+from groundwork import security
 
 
 def resolves_to(*addresses):
@@ -198,7 +198,7 @@ class ApiTests(TestCase):
                 self.assertEqual(self.client.get("/api/health", headers={"Host": host}).status_code, 200)
 
     def test_foreign_origins_cannot_write(self):
-        with patch("evaluation.benchmark") as benchmark, patch.object(research, "upload") as upload:
+        with patch("groundwork.evaluation.benchmark") as benchmark, patch.object(research, "upload") as upload:
             for origin in ("https://evil.example", "null", "http://127.0.0.1:3000", "http://localhost:8000", "https://127.0.0.1:8000.evil.example"):
                 with self.subTest(origin=origin):
                     headers = {"Origin": origin}

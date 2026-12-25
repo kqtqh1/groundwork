@@ -11,8 +11,8 @@ from langchain_core.documents import Document
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from pypdf import PdfWriter
 
-import rag
-import research
+from groundwork import rag
+from groundwork import research
 
 
 class ResearchTests(TestCase):

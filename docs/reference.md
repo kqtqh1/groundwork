@@ -221,23 +221,24 @@ To run it for others on a private network, put it behind a reverse proxy that ad
 
 | File | Responsibility |
 |---|---|
-| [app.py](../app.py) | FastAPI workspace routes, progress streams, and Markdown rendering |
-| [evaluation_api.py](../evaluation_api.py) | Evaluation dashboard routes, run history and exports |
-| [spreadsheet_api.py](../spreadsheet_api.py), [spreadsheet.py](../spreadsheet.py) | Spreadsheet schema and allowlisted pandas analysis |
-| [research.py](../research.py) | Local SQLite library, versioned migrations, sessions and document storage |
-| [jobs.py](../jobs.py) | Job IDs and cancellation for long-running work |
-| [preview.py](../preview.py) | Document previews and citation locations |
-| [documents.py](../documents.py) | Format-specific extraction and source locations |
-| [security.py](../security.py) | URL checks, security headers, request IDs and request logging |
-| [rag.py](../rag.py) | Page loading, indexing, structured comparison, and quote checks |
-| [retrieval.py](../retrieval.py) | Text splitting, embedding cache, BM25, and reranking |
-| [semantic_cache.py](../semantic_cache.py) | Reuse of answers to equivalent questions, with guards |
-| [credibility.py](../credibility.py) | Source details, duplicate detection and evidence strength |
-| [compare_models.py](../compare_models.py) | Embedding model and reranker comparison, one process per model |
-| [evaluation.py](../evaluation.py) | Benchmark runner over the versioned dataset |
-| [metrics.py](../metrics.py) | Deterministic retrieval and answer metrics |
+| [groundwork/app.py](../groundwork/app.py) | FastAPI workspace routes, progress streams, and Markdown rendering |
+| [groundwork/evaluation_api.py](../groundwork/evaluation_api.py) | Evaluation dashboard routes, run history and exports |
+| [groundwork/spreadsheet_api.py](../groundwork/spreadsheet_api.py), [groundwork/spreadsheet.py](../groundwork/spreadsheet.py) | Spreadsheet schema and allowlisted pandas analysis |
+| [groundwork/research.py](../groundwork/research.py) | Local SQLite library, versioned migrations, sessions and document storage |
+| [groundwork/jobs.py](../groundwork/jobs.py) | Job IDs and cancellation for long-running work |
+| [groundwork/preview.py](../groundwork/preview.py) | Document previews and citation locations |
+| [groundwork/documents.py](../groundwork/documents.py) | Format-specific extraction and source locations |
+| [groundwork/security.py](../groundwork/security.py) | URL checks, security headers, request IDs and request logging |
+| [groundwork/rag.py](../groundwork/rag.py) | Page loading, indexing, structured comparison, and quote checks |
+| [groundwork/retrieval.py](../groundwork/retrieval.py) | Text splitting, embedding cache, BM25, and reranking |
+| [groundwork/semantic_cache.py](../groundwork/semantic_cache.py) | Reuse of answers to equivalent questions, with guards |
+| [groundwork/credibility.py](../groundwork/credibility.py) | Source details, duplicate detection and evidence strength |
+| [groundwork/compare_models.py](../groundwork/compare_models.py) | Embedding model and reranker comparison, one process per model |
+| [groundwork/evaluation.py](../groundwork/evaluation.py) | Benchmark runner over the versioned dataset |
+| [groundwork/metrics.py](../groundwork/metrics.py) | Deterministic retrieval and answer metrics |
 | [evaluation_data/](../evaluation_data/) | Versioned benchmark corpus and questions |
 | [static/](../static/) | HTML, CSS, TypeScript, and compiled JavaScript |
+| [tests/](../tests/) | Offline unit tests |
 | [tests/e2e/](../tests/e2e/) | Playwright browser tests and their scripted test server |
 
 Continuous integration in [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs Ruff, mypy and the unit tests offline, type-checks the frontend, runs the browser tests in Chromium, and builds the Docker image and checks `/api/health` in a running container. It needs no secrets, pushes no image and doesn't deploy.

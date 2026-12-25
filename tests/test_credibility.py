@@ -1,7 +1,7 @@
-"""Source metadata, duplicates, evidence strength and conflict details. Run with python -m unittest test_credibility."""
+"""Source metadata, duplicates, evidence strength and conflict details. Run with python -m unittest tests.test_credibility."""
 import unittest
 
-import credibility as c
+from groundwork import credibility as c
 
 
 def st(source, quote, verified=True):

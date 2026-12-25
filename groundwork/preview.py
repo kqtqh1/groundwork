@@ -8,9 +8,9 @@ from urllib.parse import unquote
 
 from markdown_it import MarkdownIt
 
-import research
-from documents import table_preview
-from rag import quote_spans
+from groundwork import research
+from groundwork.documents import table_preview
+from groundwork.rag import quote_spans
 
 md = MarkdownIt("commonmark", {"html": False}).enable("table")
 KINDS = {".pdf": "pdf", ".txt": "text", ".md": "markdown", ".docx": "docx",

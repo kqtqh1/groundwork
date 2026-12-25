@@ -2,16 +2,16 @@ import logging
 import io
 import re
 
-import credibility
-import semantic_cache
-import research
-import security
+from groundwork import credibility
+from groundwork import semantic_cache
+from groundwork import research
+from groundwork import security
 from langchain_core.documents import Document
 from dotenv import load_dotenv
 from typing import Literal
 from pydantic import BaseModel, Field
 from functools import lru_cache
-from retrieval import CachedEmbeddings, reranker_setting, retrieve, split_pages
+from groundwork.retrieval import CachedEmbeddings, reranker_setting, retrieve, split_pages
 from langchain_chroma import Chroma
 from langchain_groq import ChatGroq
 from langchain_huggingface import HuggingFaceEmbeddings

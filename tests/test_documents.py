@@ -8,9 +8,9 @@ from unittest.mock import patch
 from docx import Document
 from openpyxl import Workbook
 
-from documents import extract
-import rag
-import research
+from groundwork.documents import extract
+from groundwork import rag
+from groundwork import research
 
 
 class DocumentTests(TestCase):

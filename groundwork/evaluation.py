@@ -20,11 +20,11 @@ from langchain_chroma import Chroma
 from langchain_core.callbacks.usage import get_usage_metadata_callback
 from langchain_core.documents import Document
 
-import metrics
-import rag
-from retrieval import CHUNK_OVERLAP, CHUNK_SIZE, CROSS_ENCODER, K, CachedEmbeddings, cross_encoder, retrieve, split_pages
+from groundwork import metrics
+from groundwork import rag
+from groundwork.retrieval import CHUNK_OVERLAP, CHUNK_SIZE, CROSS_ENCODER, K, CachedEmbeddings, cross_encoder, retrieve, split_pages
 
-DATA = Path(__file__).with_name("evaluation_data")
+DATA = Path(__file__).resolve().parents[1] / "evaluation_data"
 DATASET_VERSION = "v2"
 # Embedding models the benchmark knows how to call. Each is loaded only when asked for, and
 # comparisons run with HF_HUB_OFFLINE=1, so nothing is downloaded unless the user opts in.

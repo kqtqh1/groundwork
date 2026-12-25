@@ -1,4 +1,4 @@
-"""Run with python -m unittest test_evaluation."""
+"""Run with python -m unittest tests.test_evaluation."""
 import unittest
 from uuid import uuid4
 from unittest.mock import Mock, patch
@@ -7,9 +7,9 @@ from langchain_core.documents import Document
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from langchain_chroma import Chroma
 
-import evaluation
-import rag
-from retrieval import CachedEmbeddings, bm25, rerank, retrieve, split_pages
+from groundwork import evaluation
+from groundwork import rag
+from groundwork.retrieval import CachedEmbeddings, bm25, rerank, retrieve, split_pages
 
 
 class EvaluationTests(unittest.TestCase):
@@ -129,7 +129,7 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(evaluation.EMBEDDING_MODELS[rag.EMBEDDING_MODEL]["query"], {"prompt_name": "query"})
 
     def test_cross_encoder_reorders_pool_and_drops_duplicates(self):
-        import retrieval
+        from groundwork import retrieval
         fake = Mock()
         # higher score for passages containing "refund"; negative logits must still rank correctly
         fake.predict.side_effect = lambda pairs: [3.0 if "refund" in t else -0.5 for _, t in pairs]
@@ -143,7 +143,7 @@ class EvaluationTests(unittest.TestCase):
             self.assertEqual(retrieval.cross_rerank("q", [], []), [])
 
     def test_rerank_mode_is_paired_and_optional(self):
-        import retrieval
+        from groundwork import retrieval
         fake = Mock()
         fake.predict.side_effect = lambda pairs: [0.0] * len(pairs)
         with patch.object(rag, "embeddings", return_value=DeterministicFakeEmbedding(size=16)), \

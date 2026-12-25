@@ -45,7 +45,7 @@ ignore = ["E731", "B905"]  # named lambdas in the dataset builder; zip lengths a
 [tool.mypy]
 # third-party packages without type information are treated as Any
 ignore_missing_imports = true
-files = ["app.py", "compare_models.py"]
+files = ["groundwork"]
 
 # CPU-only PyTorch: the default Linux wheel bundles CUDA (several GB) that Groundwork never uses.
 # Remove this source and index to use a GPU build.

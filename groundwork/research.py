@@ -8,9 +8,9 @@ from hashlib import sha256
 from pathlib import Path
 from urllib.parse import quote, unquote
 
-from documents import extract
+from groundwork.documents import extract
 
-DB = Path(os.environ.get("GROUNDWORK_DB") or Path(__file__).with_name("resources") / "research.sqlite3")
+DB = Path(os.environ.get("GROUNDWORK_DB") or Path(__file__).resolve().parents[1] / "resources" / "research.sqlite3")
 MAX_BYTES = 15 * 1024 * 1024
 MAX_TITLE = 120
 MAX_FOLDER = 60
