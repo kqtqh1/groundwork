@@ -8,9 +8,17 @@ const library = (page: Page) => page.locator("#library");
 for (const [width, height] of [[1366, 768], [1440, 900], [1920, 1080]]) {
   test(`home fits one viewport at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto("/");
-    const overflow = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-    expect(overflow).toBeLessThanOrEqual(0);
+    // with and without a Groq key: the missing-key note makes the page taller
+    for (const configured of [true, false]) {
+      await page.route("**/api/settings", async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), groq_key_configured: configured } });
+      });
+      await page.goto("/", { waitUntil: "networkidle" });
+      await expect(page.locator("#key-note")).toBeVisible({ visible: !configured });
+      const overflow = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
   });
 }
 
