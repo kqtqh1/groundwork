@@ -18,7 +18,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@v6
         with:
-          version: "0.13.5"
+          version: "0.135"
           enable-cache: true
 
       - name: Install lint tools
@@ -43,7 +43,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@v6
         with:
-          version: "0.13.5"
+          version: "0.135"
           enable-cache: true
 
       - name: Install Python dependencies
