@@ -5,6 +5,7 @@ Retrieval runs per source, so each source has its own ranked list. A case's
 Metrics return None when they are undefined for a case (for example, recall
 when no evidence is expected) so averages never count them as zero.
 """
+import os
 from math import log2
 from statistics import mean, median
 
@@ -68,7 +69,7 @@ def answer_scores(result, case, evidence_ids):
 
 
 def average(values):
-    values = [v for v in values if v is not None]
+    values = [v for v in values if v != None]
     return mean(values) if values else None
 
 
