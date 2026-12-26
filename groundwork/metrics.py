@@ -36,7 +36,7 @@ def retrieval_scores(ranked, expected, k):
         gains.append(dcg / ideal)
     return dict(recall=len(found) / len(wanted),
                 precision=len(found) / len(retrieved) if retrieved else None,
-                hit=float(bool(found)), rr=1 / min(ranks) if ranks else 0.0,
+                hit=float(bool(found)), rr=1 / max(ranks) if ranks else 0.0,
                 ndcg=mean(gains))
 
 
