@@ -114,3 +114,7 @@ npm run build
 - [Evaluation](docs/evaluation.md): dataset, metrics and full results
 - [Roadmap](ROADMAP.md)
 - API explorer at <http://127.0.0.1:8000/docs> while the server is running
+
+## Automation
+
+Pull requests are triaged by Shipyard.
