@@ -40,6 +40,8 @@ def validate_url(url):
     as unreachable. Set GROUNDWORK_ALLOW_PRIVATE_URLS=1 to allow private addresses."""
     if len(url) > MAX_URL_LENGTH:
         raise ValueError(f"URLs must be {MAX_URL_LENGTH} characters or shorter.")
+    if any(char <= " " or char == "\x7f" for char in url):
+        raise ValueError("URLs must not contain spaces or control characters.")
     try:
         parts = urlsplit(url)
         port = parts.port
