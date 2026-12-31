@@ -52,6 +52,11 @@ class ValidateUrlTests(TestCase):
             with self.subTest(url[:40]), self.assertRaisesRegex(ValueError, message):
                 security.validate_url(url)
 
+    def test_spaces_and_control_characters_are_rejected(self):
+        for url in ("http://example.com/a b", "http://example.com/\r\nHost: internal", "http://exa\tmple.com"):
+            with self.subTest(url=url), self.assertRaisesRegex(ValueError, "spaces or control characters"):
+                security.validate_url(url)
+
     def test_unresolvable_host_is_left_to_the_fetch(self):
         with patch("socket.getaddrinfo", side_effect=socket.gaierror):
             security.validate_url("https://nothing.invalid/")
